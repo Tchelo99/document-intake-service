@@ -1,0 +1,40 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# local-only agent context (VM connection details)
+CLAUDE.local.md
+.claude/settings.local.json
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+
+# tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# outputs
+reports/
+*.log
+
+# confidential brief (kept locally, not published)
+*.pdf
+
+# skills CLI restore target (Claude Code loads .claude/skills/)
+.agents/
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
