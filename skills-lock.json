@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "skills": {
+    "prd": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/prd/SKILL.md",
+      "computedHash": "424b3e518d548708e4a2d3124ab9b7b57c0f0d9261bef6e7c91ad4dd7c9e0840",
+      "installMode": "copy"
+    },
+    "software-engineer": {
+      "source": "siviter-xyz/dot-agent",
+      "commit": "33762551d4dfa2e757fa1b43417c7dab528a215f",
+      "sourceType": "github",
+      "skillPath": "skills/software-engineer/SKILL.md",
+      "computedHash": "2ea56ce6aafeb3a3881cfa31fb7c7e79eeb98cbc5e1bd23b43a957d35ac7155a",
+      "installMode": "copy"
+    }
+  }
+}
