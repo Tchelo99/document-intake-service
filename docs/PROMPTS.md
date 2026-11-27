@@ -69,3 +69,11 @@ Start Phase 4
 ```
 
 Before the Phase 4 deploy the agent asked two questions. The answers: commit the `.env.example` header removal (an uncommitted edit that blocked the clean-tree deploy check), and "Yes, apply it" to running `db/init.sql` once by hand against the existing VM database, which Postgres had initialised before the tables existed.
+
+## 7. Phase 5 live baseline (2026-11-27)
+
+Asked before the paid `make eval` on the VM (10 DeepSeek calls, about $0.003):
+
+```
+Run it now
+```

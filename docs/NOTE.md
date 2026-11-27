@@ -28,3 +28,22 @@ Recorded with `deepseek-flash`, prompt `v1`, non-thinking mode, temperature 0: 1
 - The VM database volume was created in Phase 0, before the tables existed, and Postgres runs `db/init.sql` only on an empty volume. With the author's approval the script was applied once by hand (`psql -v ON_ERROR_STOP=1 -f -`, 0 tables and no data before). A later schema change needs the same, or a migration tool (out of scope).
 - `make test` on the VM: 239 passed (227 unit, 12 integration against `intake_test`, created by the test fixture).
 - Live check: `POST /api/invoices` with invoice_04 returned `rejected` with `totals_mismatch` (one DeepSeek call, 0.000234 USD, 1292 ms); the row is in `invoices`.
+
+## Phase 5 eval baseline (2026-11-27)
+
+Run `deepseek-flash-v1-88c710b` (live, prompt `v1`, on the VM, recorded in Langfuse as a run of dataset `invoice-samples-v0.1`):
+
+| Metric | Result | Target |
+|---|---|---|
+| Accuracy per field (all 8) | 10/10 | ≥ 9/10 |
+| Status | 10/10 | 10/10 |
+| Document exact match | 10/10 | — |
+| False accepts / false rejects | 0 / 0 | 0 |
+| Rejection cause match | 3/3 | — |
+| Cost per document (mean / total, peak prices) | 0.000258 / 0.002582 USD | reported |
+| Latency p50 / max | 1033 / 1286 ms | p50 ≤ 10 s |
+| JSON-schema failures, repair retries, extraction failures | 0, 0, 0 | — |
+
+No misses, so there is nothing to attribute to extraction or code. The live cost is lower than the fixture recording (0.003184 USD) because the system prompt is now served from DeepSeek's prompt cache. Ten samples say little about harder invoices (PRD risks).
+
+Checks: `make eval-replay` prints the same table (latency then is pipeline time only, about 1 ms); with `LANGFUSE_HOST` pointed at a closed port the report still prints with the warning "Langfuse unreachable: run not recorded in Langfuse" and exits 0. Our Langfuse server runs in v4 `events_only` mode, so the run's items and scores can only be checked in the Langfuse UI (D-015); the dataset itself was read back with its 10 items.
