@@ -46,6 +46,10 @@ curl -s -X POST http://localhost:8090/api/invoices \
 
 Money is returned as strings with 2 decimals (`"4539.00"`), never as floats. A rejected invoice is a business result (HTTP 200), not an error.
 
+**Bruno collection** in [`bruno/`](bruno/): every endpoint with documentation and tests, including one accepted and three rejected samples (04 totals, 07 date, 09 number), invalid input and an unknown id. Open the folder in [Bruno](https://www.usebruno.com/) and pick the `local` environment (`http://localhost:8090`), or run `bru run --env local` from `bruno/`. The four `POST` samples call the LLM.
+
+The live OpenAPI schema is at `/docs` and `/openapi.json`.
+
 ## Results on the 10 samples
 
 Final live run `deepseek-flash-v1-03d2fa5` (prompt `v1`), the same as the Phase 5 baseline:

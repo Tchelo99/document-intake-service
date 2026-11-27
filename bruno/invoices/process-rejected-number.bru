@@ -1,0 +1,40 @@
+meta {
+  name: Process rejected invoice - missing number
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/invoices
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "text": "INVOICE\nFrom: Demo Maintenance Co.\nTo: Demo Client Ltd\nIssued on 2026-11-16\n\n1. Air-conditioning service visit - 6 x SAR 210.00 = SAR 1,260.00\n2. Filter replacement - 12 x SAR 45.00 = SAR 540.00\n\nNet amount: SAR 1,800.00\nTax (15%): SAR 270.00\nAmount payable: SAR 2,070.00\n\nThank you for your business.\n",
+    "source_name": "invoice_09.txt"
+  }
+}
+
+tests {
+  test("is rejected for a missing invoice number", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("rejected");
+    const fields = res
+      .getBody()
+      .rejection_reasons.filter((reason) => reason.code === "missing_field")
+      .map((reason) => reason.field);
+    expect(fields).to.include("invoice_number");
+  });
+
+  test("leaves the invoice number null", function () {
+    expect(res.getBody().invoice.invoice_number).to.equal(null);
+  });
+}
+
+docs {
+  Sample `invoice_09.txt`: no invoice number on the document. The LLM must not invent one; the code rejects with `missing_field` on `invoice_number`.
+
+  Calls the LLM (paid).
+}

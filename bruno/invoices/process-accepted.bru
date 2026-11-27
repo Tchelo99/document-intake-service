@@ -1,0 +1,52 @@
+meta {
+  name: Process accepted invoice
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/invoices
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "text": "Example Stationery Co.\nTAX INVOICE\n\nInvoice No: INV-2026-0142\nInvoice Date: 2026-10-05\nBill To: Demo Client Ltd\nCurrency: SAR\n\nDescription                                  Qty    Unit Price        Amount\n----------------------------------------------------------------------------\nA4 copy paper, box of 5 reams                 12         89.00      1,068.00\nBlue ballpoint pens, pack of 50                4         37.50        150.00\nDesk organiser                                 6         64.00        384.00\n----------------------------------------------------------------------------\n                                                      Subtotal      1,602.00\n                                                       VAT 15%        240.30\n                                                     TOTAL DUE      1,842.30\n\nPayment terms: 30 days.\n",
+    "source_name": "invoice_01.txt"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("invoiceId", res.getBody().id);
+  }
+}
+
+tests {
+  test("is accepted", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("accepted");
+    expect(res.getBody().rejection_reasons).to.have.lengthOf(0);
+  });
+
+  test("returns the fields as on the invoice", function () {
+    const invoice = res.getBody().invoice;
+    expect(invoice.invoice_number).to.equal("INV-2026-0142");
+    expect(invoice.invoice_date).to.equal("2026-10-05");
+    expect(invoice.currency).to.equal("SAR");
+    expect(invoice.total).to.equal("1842.30");
+    expect(invoice.tax_amount).to.equal("240.30");
+    expect(invoice.line_items).to.have.lengthOf(3);
+  });
+}
+
+docs {
+  `POST /api/invoices` with sample `invoice_01.txt`.
+
+  Body: `text` (required, non-empty, up to the configured maximum length) and `source_name` (optional, at most 255 characters). Unknown fields are refused with `422`.
+
+  Lines `1068.00 + 150.00 + 384.00 = 1602.00`, plus tax `240.30`, equal the total `1842.30`, so the invoice is accepted. The new id is stored in the `invoiceId` variable.
+
+  Calls the LLM (paid).
+}

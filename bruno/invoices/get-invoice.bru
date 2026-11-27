@@ -1,0 +1,22 @@
+meta {
+  name: Get invoice by id
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/invoices/{{invoiceId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns the stored record", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().id).to.equal(bru.getVar("invoiceId"));
+  });
+}
+
+docs {
+  `GET /api/invoices/{id}`: one stored record, same body as the `POST` response. `invoiceId` is set by `Process accepted invoice`; run that first or set the variable by hand.
+}

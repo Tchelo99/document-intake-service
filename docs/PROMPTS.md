@@ -196,3 +196,11 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
    ```
 
    Recorded as PRD D-014.
+
+## Session 5: API collection
+
+1. ```
+   add bruno folder in the repo for api documentary
+   ```
+
+   The agent adds a Bruno collection in `bruno/` (every endpoint with docs and tests, accepted and rejected samples) and links it from the README.

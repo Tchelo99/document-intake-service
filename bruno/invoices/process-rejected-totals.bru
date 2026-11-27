@@ -1,0 +1,37 @@
+meta {
+  name: Process rejected invoice - totals mismatch
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/invoices
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "text": "Sample Print Works\nTAX INVOICE\n\nInvoice No: PW-00731\nInvoice Date: 2026-10-21\nBill To: Demo Client Ltd\nCurrency: SAR\n\nDescription                                  Qty    Unit Price        Amount\n----------------------------------------------------------------------------\nBrochure printing, 1,000 copies                2      1,450.00      2,900.00\nRoll-up banner                                 3        320.00        960.00\n----------------------------------------------------------------------------\n                                                      Subtotal      3,860.00\n                                                       VAT 15%        579.00\n                                                     TOTAL DUE      4,539.00\n\nPayment terms: 30 days.\n",
+    "source_name": "invoice_04.txt"
+  }
+}
+
+tests {
+  test("is rejected for totals mismatch, with HTTP 200", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("rejected");
+    const codes = res.getBody().rejection_reasons.map((reason) => reason.code);
+    expect(codes).to.include("totals_mismatch");
+  });
+
+  test("keeps the total as written", function () {
+    expect(res.getBody().invoice.total).to.equal("4539.00");
+  });
+}
+
+docs {
+  Sample `invoice_04.txt`: lines `2900.00 + 960.00` plus tax `579.00` make `4439.00`, the invoice says `4539.00`. The LLM transcribes, it does not correct: the code rejects with `totals_mismatch`.
+
+  Calls the LLM (paid).
+}

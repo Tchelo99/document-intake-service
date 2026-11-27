@@ -1,0 +1,22 @@
+meta {
+  name: Get unknown invoice
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/invoices/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns 404 not_found", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody().error.code).to.equal("not_found");
+  });
+}
+
+docs {
+  An id with no stored record: `404` with `{"error": {"code": "not_found", ...}}`. An id that is not a UUID returns `422`.
+}
