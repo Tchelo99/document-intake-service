@@ -2,6 +2,7 @@ from functools import lru_cache
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Response, status
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.api.errors import add_error_handlers
@@ -10,6 +11,8 @@ from app.config import get_settings
 from app.observability.logging import configure_logging
 from app.observability.tracing import LangfuseHealthProbe, LangfuseStatus
 from app.storage.db import database_is_reachable, get_engine
+from app.web.routes import WEB_DIR
+from app.web.routes import router as web_router
 
 
 class HealthResponse(BaseModel):
@@ -46,6 +49,8 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Document Intake Service")
     app.add_api_route("/health", health, methods=["GET"], response_model=HealthResponse)
     app.include_router(invoices_router)
+    app.include_router(web_router)
+    app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     add_error_handlers(app)
     return app
 

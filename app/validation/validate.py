@@ -14,6 +14,12 @@ RULE_LABELS: dict[str, str] = {
     "invoice_date_valid": "Invoice date is a valid date",
     "totals_match": "Line items plus tax equal the total",
 }
+RULE_OF_REASON: dict[str, str] = {
+    "missing_field": "required_fields",
+    "invoice_date_invalid": "invoice_date_valid",
+    "totals_mismatch": "totals_match",
+}
+"""Which rule produced a rejection reason code, for the checklist in the UI."""
 
 
 def validate(invoice: NormalisedInvoice, normalise_warnings: list[Issue]) -> ValidationOutcome:

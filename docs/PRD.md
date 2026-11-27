@@ -763,6 +763,7 @@ Summary of the decisions; the full records (context, decision, consequences) are
 | D-013 | Deploys check out one pushed commit in a git clone on the VM (read-only deploy key) |
 | D-014 | Tests run in a `test` compose service built with dev dependencies, against `<POSTGRES_DB>_test` |
 | D-015 | Langfuse SDK v4 experiment API for the eval (facts checked in the SDK 4.18.0 source and docs), dataset item ids prefixed with the dataset name |
+| D-016 | UI assets: HTMX 2.0.11 from jsDelivr with SRI; Tailwind 4.3.5 compiled at image build time by the standalone CLI, served as one static CSS file |
 
 ### 4.10 Build Contract
 
@@ -1499,13 +1500,13 @@ Every method catches every SDK exception, logs one `langfuse_error` warning per 
 
 #### 4.10.13 Web UI (`app/web/`)
 
-Jinja2 with autoescape on. HTMX and Tailwind from a CDN at **exact pinned versions**, chosen and verified in Phase 7 and recorded in Appendix C. No JavaScript other than HTMX. Light and dark mode via `prefers-color-scheme`; neutral palette, one accent colour.
+Jinja2 with autoescape on. HTMX 2.0.11 from jsDelivr with its SRI hash; Tailwind 4.3.5 compiled into `/static/app.css` when the image is built, by the standalone CLI (D-016). No JavaScript other than HTMX. Light and dark mode via `prefers-color-scheme`; neutral palette, one accent colour.
 
 | Method | Path | Template | Notes |
 |---|---|---|---|
-| GET | `/` | `process.html` | `<label>`ed `<textarea name="text">`; `<select name="sample">` with `hx-get="/ui/samples/{file}"`, `hx-target="#invoice-text"`, `hx-swap="outerHTML"`; submit with `hx-post="/ui/process"`, `hx-target="#result"`, `hx-indicator`, `hx-disabled-elt` |
-| GET | `/ui/samples/{file}` | `partials/sample_textarea.html` | `file` must match `^invoice_\d{2}\.txt$` and exist in `data/samples/invoices/`, else 404 |
-| POST | `/ui/process` | `partials/result_panel.html` | Form field `text`; `InvalidInput` → `partials/form_error.html` (200, message beside the textarea); `FAILED` → result panel in failed state |
+| GET | `/` | `process.html` | `<label>`ed `<textarea name="text">`; `<select name="sample">` with `hx-get="/ui/samples"` (HTMX sends the value as `?sample=`), `hx-target="#invoice-text"`, `hx-swap="outerHTML"`; submit with `hx-post="/ui/process"`, `hx-target="#result"`, `hx-indicator`, `hx-disabled-elt` |
+| GET | `/ui/samples?sample={file}` | `partials/sample_textarea.html` | empty `sample` gives an empty textarea; otherwise `file` must match `^invoice_\d{2}\.txt$` and exist in `data/samples/invoices/`, else 404 |
+| POST | `/ui/process` | `partials/result_panel.html` | Form field `text`; `InvalidInput` → `partials/form_error.html` (200, `HX-Retarget: #form-error`, message beside the textarea; a result panel clears it out of band); `FAILED` → result panel in failed state |
 | GET | `/history` | `history.html`, or `partials/history_table.html` with the `HX-Request` header | Query `status`, `include_eval` (`on`), `offset`; filter form with `hx-get` and `hx-push-url="true"`; 50 per page |
 | GET | `/history/{invoice_id}` | `record.html` (includes `result_panel.html`) | 404 page when unknown |
 | GET | `/evaluation` | `evaluation.html` | Latest run, or the empty state |
@@ -2040,6 +2041,15 @@ One record per decision: context, decision, consequences. New records are append
   - The task never raises for a failed extraction; if an item is still missing from the result (a database error), that sample runs again in the plain loop.
   - The `Tracer` owns the Langfuse client (created only when host and both keys are set) and the eval reuses it.
 - **Consequences**: Re-running the eval keeps one dataset with 10 items and adds one dataset run per eval run. Our Langfuse server (4.56.0) runs in v4 `events_only` mode: the public API answers 404 for reading dataset runs and scores (`get_dataset_run`, `datasets.get_runs`, `scores.get_many`), so runs and scores are checked in the Langfuse UI, not by the eval or the tests; writing them works. The dataset helpers changed between SDK v4 and v5; the pin `langfuse>=4,<5` (D-006) keeps these calls valid.
+
+### D-016 — UI assets: HTMX from a CDN, Tailwind compiled at build time
+
+- **Status**: Accepted, 2026-11-27 (author decision; versions checked on npm, htmx.org, tailwindcss.com and the GitHub release)
+- **Context**: §4.10.13 asked for HTMX and Tailwind from a CDN and no JavaScript other than HTMX. Tailwind v4 has no prebuilt stylesheet: its CDN build `@tailwindcss/browser` is a script that generates the styles in the browser, and its docs say it is "designed for development purposes only, and is not intended for production".
+- **Decision**:
+  - HTMX 2.0.11 (latest 2.x on npm) from `https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js` with the integrity hash published on htmx.org.
+  - Tailwind CSS 4.3.5 (released 2026-11-06) through the official standalone CLI, which needs no Node.js: a `css` stage in the Dockerfile downloads `tailwindcss-linux-x64` from the GitHub release with `ADD --checksum=sha256:e47695ce...84d6cc` (from the release's `sha256sums.txt`), compiles `app/web/styles/input.css` against the templates, and the runtime image gets only `app/web/static/app.css`.
+- **Consequences**: The only script in the pages is HTMX. The CSS exists only in the image (it is git-ignored), so locally the pages render unstyled and the tests do not depend on it. Changing a Tailwind class needs an image rebuild, which every deploy already does. The VM is x86_64; another architecture needs the matching binary and checksum.
 
 ## Appendix D — Open Questions for Cognivra
 
