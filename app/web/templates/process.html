@@ -18,7 +18,7 @@
         <label for="sample" class="text-sm font-medium">Load a sample</label>
         <select id="sample" name="sample"
                 hx-get="/ui/samples"
-                hx-trigger="change"
+                hx-trigger="change delay:250ms"
                 hx-target="#invoice-text"
                 hx-swap="outerHTML"
                 hx-indicator="this"
