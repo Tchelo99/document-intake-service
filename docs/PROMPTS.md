@@ -159,6 +159,8 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
 
 7. Phase 7 UI. Asked how the UI should get its CSS, since Tailwind v4's CDN build is a browser script its docs call not for production: "Standalone CLI" (PRD D-016). Then, before the paid browser check: "Run it now".
 
+8. Phase 8, before the final paid `make eval` on the VM: "Run it now".
+
 ## Session 4: VM clone and first deploy
 
 1. ```

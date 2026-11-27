@@ -48,15 +48,15 @@ Money is returned as strings with 2 decimals (`"4539.00"`), never as floats. A r
 
 ## Results on the 10 samples
 
-Live run `deepseek-flash-v1-88c710b` (prompt `v1`):
+Final live run `deepseek-flash-v1-03d2fa5` (prompt `v1`), the same as the Phase 5 baseline:
 
 | | Result |
 |---|---|
 | Accuracy, each of the 8 scored fields | 10/10 |
 | Status, false accepts, false rejects | 10/10, 0, 0 |
 | Rejection cause (invoices 04, 07, 09) | 3/3 |
-| Cost per document | 0.000258 USD (DeepSeek peak prices, an upper bound) |
-| Latency per document | p50 1033 ms, max 1286 ms |
+| Cost per document | 0.000257 USD (DeepSeek peak prices, an upper bound) |
+| Latency per document | p50 1026 ms, max 1265 ms |
 
 Ten samples say little about harder invoices; the misses of a run are listed one by one in the report and on the Evaluation page.
 

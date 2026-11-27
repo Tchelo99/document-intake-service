@@ -2,7 +2,7 @@
 
 ## Summary
 
-All six brief requirements are delivered: a text API, LLM extraction, validation in code with rejections stored with their reasons, PostgreSQL, one command for the eval (accuracy per field, cost per document) and one for the containers. On top of that come the UI (Process, History, Evaluation), Langfuse traces, and a Langfuse dataset run per eval. Nothing in the cut order was cut. The live eval on the 10 samples scores 10/10 on every field with 0 false accepts, at about 0.00026 USD and 1 s per invoice.
+All six brief requirements are delivered: a text API, LLM extraction, validation in code with rejections stored with their reasons, PostgreSQL, one command for the eval (accuracy per field, cost per document) and one for the containers. On top of that come the UI (Process, History, Evaluation), Langfuse traces, and a Langfuse dataset run per eval. Nothing in the cut order was cut. The live eval on the 10 samples scores 10/10 on every field with 0 false accepts, at about 0.00026 USD and 1 s per invoice (final run `deepseek-flash-v1-03d2fa5`).
 
 **What the agent got wrong, and how it was corrected.** The 13 entries are in the log below. They fall into three kinds:
 
@@ -93,3 +93,8 @@ Checks: `make eval-replay` prints the same table (latency then is pipeline time 
 - History: the status filter and "Show eval records" reload the table and push the query string; a row opens the stored record with a back link that keeps the filter.
 - Evaluation: shows the live baseline `deepseek-flash-v1-88c710b` with 8 bars at 10/10, counters and the Langfuse run link.
 - Console: clean in a fresh tab across the three pages, after two fixes found in the browser (select inheriting the form's HTMX settings; the select disabled during its own request, then abort errors from rapid arrow keys, now a 250 ms debounce).
+
+## Phase 8 final eval (2026-11-27)
+
+- `03d2fa5` deployed, healthy (database and Langfuse ok); `make test` 302 passed; `make eval-replay` 10/10.
+- Final live run `deepseek-flash-v1-03d2fa5` (prompt `v1`, recorded in Langfuse): every field 10/10, document exact match 10/10, false accepts 0, false rejects 0, rejection cause 3/3, cost per document 0.000257 USD (total 0.002567, peak prices), latency p50 1026 ms, max 1265 ms, no schema failures, retries or extraction failures. Same as the Phase 5 baseline within a few milliseconds and a millionth of a dollar: the code since then added tracing, the UI and docs, not changes to extraction, normalisation or validation.
