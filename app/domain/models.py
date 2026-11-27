@@ -141,3 +141,23 @@ class ProcessedInvoice(FrozenModel):
     latency_ms: int
     llm_latency_ms: int
     trace_id: str | None
+
+
+class FailureCode(StrEnum):
+    EXTRACTION_FAILED = "extraction_failed"
+    LLM_UNAVAILABLE = "llm_unavailable"
+
+
+FAILURE_MESSAGES = {
+    FailureCode.EXTRACTION_FAILED: (
+        "The LLM output did not match the extraction schema after 1 repair retry."
+    ),
+    FailureCode.LLM_UNAVAILABLE: "The LLM API could not be reached.",
+}
+
+
+def failure_details(code: FailureCode, attempts: int, error: str) -> dict[str, str | int]:
+    """Details of a FAILED record (PRD §4.10.9), rebuilt the same way when read back."""
+    if code is FailureCode.EXTRACTION_FAILED:
+        return {"attempts": attempts, "last_error": error}
+    return {"reason": error}
