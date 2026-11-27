@@ -1356,11 +1356,11 @@ def list_invoices(session: Session, *, status: InvoiceStatus | None, source: Sou
                   include_eval: bool, limit: int, offset: int) -> list[InvoiceSummary]
 def create_eval_run(session: Session, run: EvalRunStart) -> UUID
 def finish_eval_run(session: Session, run_id: UUID, summary: RunSummary,
-                    results: list[ItemRun], langfuse_status: str, langfuse_run_url: str | None) -> None
+                    items: list[EvalItem], langfuse_status: str, langfuse_run_url: str | None) -> None
 def latest_eval_run(session: Session) -> EvalRunView | None
 ```
 
-`InvoiceSummary`: `id, created_at, status, supplier_name, invoice_number, total, currency, invoice_date, source`. `include_eval=False` hides `source = eval` records (History page); the JSON API passes `include_eval=True` and filters only by the `source` it is given. `InvoiceSummaryOut` (API) has the same fields, with `total` as a `Money` string. `EvalRunView`: the `eval_runs` row and its `eval_results`.
+`InvoiceSummary`: `id, created_at, status, supplier_name, invoice_number, total, currency, invoice_date, source`. `include_eval=False` hides `source = eval` records (History page); the JSON API passes `include_eval=True` and filters only by the `source` it is given. `InvoiceSummaryOut` (API) has the same fields, with `total` as a `Money` string. `EvalRunStart`: `run_name, started_at, mode, model, prompt_version, git_sha, dataset_name`. `EvalItem`: one `ItemRun` with its `ExpectedInvoice` and the actual status and `NormalisedInvoice` (`None` when failed), which fill `eval_results.expected` and `actual`. `EvalRunView`: the `eval_runs` row and its `eval_results` (ordered by file); `latest_eval_run` returns the newest finished run.
 
 #### 4.10.11 JSON API (`app/api/`)
 

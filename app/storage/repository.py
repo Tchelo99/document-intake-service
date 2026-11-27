@@ -1,9 +1,11 @@
-from datetime import date, datetime
-from decimal import Decimal
+from dataclasses import asdict, dataclass
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.domain.models import (
     FAILURE_MESSAGES,
@@ -20,9 +22,13 @@ from app.domain.models import (
     TokenUsage,
     failure_details,
 )
+from app.eval.compare import SCORED_FIELDS, ItemRun, RunSummary
+from app.eval.samples import ExpectedInvoice
 from app.extraction.client import LLMCall
 from app.intake.text import text_sha256
-from app.storage.tables import InvoiceRow, LineItemRow
+from app.storage.tables import EvalResultRow, EvalRunRow, InvoiceRow, LineItemRow
+
+RATE = Decimal("0.0001")
 
 
 class InvoiceSummary(FrozenModel):
@@ -181,6 +187,143 @@ def list_invoices(
         )
         for row in rows
     ]
+
+
+class EvalRunStart(FrozenModel):
+    run_name: str
+    started_at: datetime
+    mode: Literal["live", "replay"]
+    model: str
+    prompt_version: str
+    git_sha: str
+    dataset_name: str
+
+
+@dataclass(frozen=True)
+class EvalItem:
+    run: ItemRun
+    expected: ExpectedInvoice
+    status: InvoiceStatus
+    invoice: NormalisedInvoice | None
+    """None when the extraction failed."""
+
+
+class EvalResultView(FrozenModel):
+    file: str
+    invoice_id: UUID | None
+    expected: dict[str, object]
+    actual: dict[str, object] | None
+    field_scores: dict[str, bool]
+    exact_match: bool
+    cause_match: bool | None
+    misses: list[dict[str, object]]
+    cost_usd: Decimal
+    latency_ms: int | None
+
+
+class EvalRunView(FrozenModel):
+    id: UUID
+    run_name: str
+    started_at: datetime
+    finished_at: datetime | None
+    mode: str
+    model: str
+    prompt_version: str
+    git_sha: str
+    dataset_name: str
+    field_accuracy: dict[str, dict[str, int]]
+    exact_match_rate: Decimal | None
+    false_accepts: int
+    false_rejects: int
+    cause_matches: int
+    cause_total: int
+    cost_total_usd: Decimal
+    cost_mean_usd: Decimal
+    latency_p50_ms: int | None
+    latency_max_ms: int | None
+    schema_failures: int
+    repair_retries: int
+    extraction_failures: int
+    langfuse_status: str
+    langfuse_run_url: str | None
+    results: list[EvalResultView]
+
+
+def create_eval_run(session: Session, run: EvalRunStart) -> UUID:
+    row = EvalRunRow(**run.model_dump(), langfuse_status="unreachable")
+    session.add(row)
+    session.flush()
+    return row.id
+
+
+def finish_eval_run(
+    session: Session,
+    run_id: UUID,
+    summary: RunSummary,
+    items: list[EvalItem],
+    langfuse_status: str,
+    langfuse_run_url: str | None,
+) -> None:
+    row = session.get_one(EvalRunRow, run_id)
+    apply_summary(row, summary)
+    row.finished_at = datetime.now(UTC)
+    row.langfuse_status = langfuse_status
+    row.langfuse_run_url = langfuse_run_url
+    row.results = [eval_result_row(item) for item in items]
+    session.flush()
+
+
+def latest_eval_run(session: Session) -> EvalRunView | None:
+    row = session.scalar(
+        select(EvalRunRow)
+        .where(EvalRunRow.finished_at.is_not(None))
+        .order_by(EvalRunRow.started_at.desc())
+        .options(selectinload(EvalRunRow.results))
+        .limit(1)
+    )
+    return None if row is None else EvalRunView.model_validate(row, from_attributes=True)
+
+
+def apply_summary(row: EvalRunRow, summary: RunSummary) -> None:
+    row.field_accuracy = {
+        name: {"correct": summary.field_correct[name], "total": summary.items}
+        for name in SCORED_FIELDS
+    }
+    row.exact_match_rate = (
+        (Decimal(summary.exact_matches) / summary.items).quantize(RATE, ROUND_HALF_UP)
+        if summary.items
+        else None
+    )
+    row.false_accepts = summary.false_accepts
+    row.false_rejects = summary.false_rejects
+    row.cause_matches = summary.cause_matches
+    row.cause_total = summary.cause_total
+    row.cost_total_usd = summary.cost_total_usd
+    row.cost_mean_usd = summary.cost_mean_usd
+    row.latency_p50_ms = summary.latency_p50_ms
+    row.latency_max_ms = summary.latency_max_ms
+    row.schema_failures = summary.schema_failures
+    row.repair_retries = summary.repair_retries
+    row.extraction_failures = summary.extraction_failures
+
+
+def eval_result_row(item: EvalItem) -> EvalResultRow:
+    comparison = item.run.comparison
+    actual: dict[str, object] = {"status": item.status.value}
+    if item.invoice is not None:
+        actual.update(item.invoice.model_dump(mode="json"))
+    return EvalResultRow(
+        file=comparison.file,
+        invoice_id=item.run.invoice_id,
+        expected=item.expected.model_dump(mode="json"),
+        actual=actual,
+        field_scores=comparison.field_scores,
+        exact_match=comparison.exact_match,
+        cause_match=comparison.cause_match,
+        misses=[asdict(miss) for miss in comparison.misses],
+        cost_usd=item.run.cost_usd,
+        latency_ms=item.run.latency_ms,
+    )
 
 
 def _invoice_from_row(row: InvoiceRow) -> NormalisedInvoice:
