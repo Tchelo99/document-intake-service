@@ -866,34 +866,41 @@ class InvoiceStatus(StrEnum):
     REJECTED = "rejected"
     FAILED = "failed"
 
+
 class Source(StrEnum):
     API = "api"
     UI = "ui"
     EVAL = "eval"
+
 
 class ReasonCode(StrEnum):
     MISSING_FIELD = "missing_field"
     INVOICE_DATE_INVALID = "invoice_date_invalid"
     TOTALS_MISMATCH = "totals_mismatch"
 
+
 class WarningCode(StrEnum):
     LINE_ARITHMETIC = "line_arithmetic"
     TAX_MISSING = "tax_missing"
     PRECISION_LOST = "precision_lost"
 
+
 class DateStatus(StrEnum):
     OK = "ok"
-    MISSING = "missing"      # nothing written
-    INVALID = "invalid"      # written but not a real or parseable date
+    MISSING = "missing"  # nothing written
+    INVALID = "invalid"  # written but not a real or parseable date
 
-class Issue(BaseModel):              # a rejection reason or a warning
-    code: str                        # a ReasonCode or WarningCode value
-    field: str | None                # "invoice_number", "total", "line_items[2].amount", or None
+
+class Issue(BaseModel):  # a rejection reason or a warning
+    code: str  # a ReasonCode or WarningCode value
+    field: str | None  # "invoice_number", "total", "line_items[2].amount", or None
     message: str
 
+
 class Check(BaseModel):
-    rule: str                        # e.g. "totals_match"
-    passed: bool | None              # None = skipped
+    rule: str  # e.g. "totals_match"
+    passed: bool | None  # None = skipped
+
 
 class RawLineItem(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -902,7 +909,8 @@ class RawLineItem(BaseModel):
     unit_price: Decimal | None
     amount: Decimal | None
 
-class RawExtraction(BaseModel):      # exactly what the LLM must return
+
+class RawExtraction(BaseModel):  # exactly what the LLM must return
     model_config = ConfigDict(frozen=True, extra="forbid")
     supplier_name: str | None
     invoice_number: str | None
@@ -912,11 +920,13 @@ class RawExtraction(BaseModel):      # exactly what the LLM must return
     tax_amount: Decimal | None
     line_items: list[RawLineItem]
 
+
 class LineItem(BaseModel):
     description: str
-    quantity: Decimal | None         # as written, not quantised
-    unit_price: Decimal | None       # 2 dp
-    amount: Decimal | None           # 2 dp
+    quantity: Decimal | None  # as written, not quantised
+    unit_price: Decimal | None  # 2 dp
+    amount: Decimal | None  # 2 dp
+
 
 class NormalisedInvoice(BaseModel):
     supplier_name: str | None
@@ -924,34 +934,37 @@ class NormalisedInvoice(BaseModel):
     invoice_date: date | None
     invoice_date_raw: str | None
     date_status: DateStatus
-    currency: str | None             # ISO 4217
+    currency: str | None  # ISO 4217
     currency_raw: str | None
-    total: Decimal | None            # 2 dp
-    tax_amount: Decimal | None       # 2 dp
+    total: Decimal | None  # 2 dp
+    tax_amount: Decimal | None  # 2 dp
     line_items: list[LineItem]
 
+
 class ValidationOutcome(BaseModel):
-    status: InvoiceStatus            # ACCEPTED or REJECTED only
+    status: InvoiceStatus  # ACCEPTED or REJECTED only
     rejection_reasons: list[Issue]
     warnings: list[Issue]
     checks: list[Check]
+
 
 class TokenUsage(BaseModel):
     input_cache_hit: int
     input_cache_miss: int
     output: int
 
-class ProcessedInvoice(BaseModel):   # returned by process_invoice() for every outcome
+
+class ProcessedInvoice(BaseModel):  # returned by process_invoice() for every outcome
     id: UUID
     created_at: datetime
     source: Source
     source_name: str | None
     status: InvoiceStatus
-    invoice: NormalisedInvoice | None          # None only when FAILED
+    invoice: NormalisedInvoice | None  # None only when FAILED
     rejection_reasons: list[Issue]
     warnings: list[Issue]
     checks: list[Check]
-    error_code: str | None                     # "extraction_failed" | "llm_unavailable" when FAILED
+    error_code: str | None  # "extraction_failed" | "llm_unavailable" when FAILED
     error_message: str | None
     error_details: dict[str, str | int] | None
     model: str
@@ -1122,10 +1135,17 @@ Results: `None` → `(None, MISSING)`; matched and `date(y, m, d)` succeeds → 
 
 ```python
 CURRENCY_MAP = {
-    "SAR": "SAR", "SR": "SAR", "ر.س": "SAR",
-    "USD": "USD", "$": "USD", "US$": "USD",
-    "EUR": "EUR", "€": "EUR",
-    "DZD": "DZD", "DA": "DZD", "دج": "DZD",
+    "SAR": "SAR",
+    "SR": "SAR",
+    "ر.س": "SAR",
+    "USD": "USD",
+    "$": "USD",
+    "US$": "USD",
+    "EUR": "EUR",
+    "€": "EUR",
+    "DZD": "DZD",
+    "DA": "DZD",
+    "دج": "DZD",
 }
 ```
 
@@ -1343,35 +1363,87 @@ def latest_eval_run(session: Session) -> EvalRunView | None
 
 ```python
 Money = Annotated[Decimal, PlainSerializer(lambda v: f"{v:.2f}", return_type=str)]
-Quantity = Annotated[Decimal, PlainSerializer(lambda v: format(v.normalize(), "f"), return_type=str)]
+Quantity = Annotated[
+    Decimal, PlainSerializer(lambda v: format(v.normalize(), "f"), return_type=str)
+]
+
 
 class InvoiceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1)
     source_name: str | None = Field(default=None, max_length=255)
 
-class LineItemOut(BaseModel): description: str; quantity: Quantity | None; unit_price: Money | None; amount: Money | None
+
+class LineItemOut(BaseModel):
+    description: str
+    quantity: Quantity | None
+    unit_price: Money | None
+    amount: Money | None
+
+
 class InvoiceOut(BaseModel):
-    supplier_name: str | None; invoice_number: str | None
-    invoice_date: date | None; invoice_date_raw: str | None
-    currency: str | None; currency_raw: str | None
-    total: Money | None; tax_amount: Money | None
+    supplier_name: str | None
+    invoice_number: str | None
+    invoice_date: date | None
+    invoice_date_raw: str | None
+    currency: str | None
+    currency_raw: str | None
+    total: Money | None
+    tax_amount: Money | None
     line_items: list[LineItemOut]
-class IssueOut(BaseModel): code: str; field: str | None; message: str
-class CheckOut(BaseModel): rule: str; passed: bool | None
-class TokensOut(BaseModel): input_cache_hit: int; input_cache_miss: int; output: int
+
+
+class IssueOut(BaseModel):
+    code: str
+    field: str | None
+    message: str
+
+
+class CheckOut(BaseModel):
+    rule: str
+    passed: bool | None
+
+
+class TokensOut(BaseModel):
+    input_cache_hit: int
+    input_cache_miss: int
+    output: int
+
+
 class MetaOut(BaseModel):
-    source: Source; source_name: str | None; created_at: datetime
-    model: str; prompt_version: str; attempts: int; tokens: TokensOut
-    cost_usd: str                  # 6 decimals
-    latency_ms: int; trace_id: str | None; trace_url: str | None
-class ErrorBody(BaseModel): code: str; message: str; details: dict[str, str | int] | None; invoice_id: UUID | None
+    source: Source
+    source_name: str | None
+    created_at: datetime
+    model: str
+    prompt_version: str
+    attempts: int
+    tokens: TokensOut
+    cost_usd: str  # 6 decimals
+    latency_ms: int
+    trace_id: str | None
+    trace_url: str | None
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    details: dict[str, str | int] | None
+    invoice_id: UUID | None
+
+
 class InvoiceResponse(BaseModel):
-    id: UUID; status: InvoiceStatus
-    rejection_reasons: list[IssueOut]; warnings: list[IssueOut]
-    invoice: InvoiceOut | None; checks: list[CheckOut]; meta: MetaOut
-    error: ErrorBody | None = None # only for stored failed records (GET)
-class ErrorResponse(BaseModel): error: ErrorBody
+    id: UUID
+    status: InvoiceStatus
+    rejection_reasons: list[IssueOut]
+    warnings: list[IssueOut]
+    invoice: InvoiceOut | None
+    checks: list[CheckOut]
+    meta: MetaOut
+    error: ErrorBody | None = None  # only for stored failed records (GET)
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorBody
 ```
 
 `trace_url = f"{langfuse_ui_url}/project/{langfuse_project_id}/traces/{trace_id}"` when both ids are set, else `None`.
