@@ -212,3 +212,9 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
    ```
 
    The Bruno CLI runs subfolders before root requests, so `health.bru` moves into a `health/` folder with `seq: 1`.
+
+3. `run the collection against the VM again` (health first, 9/9 requests, 13/13 tests), then:
+
+   ```
+   add the bruno run to the README
+   ```
