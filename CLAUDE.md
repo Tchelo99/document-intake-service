@@ -35,7 +35,7 @@ Use when writing or updating `docs/PRD.md`, and whenever scope, success criteria
 
 - Follow its Strict PRD Schema. Section 3 (AI System Requirements) carries the evaluation strategy from section 7 of this file; section 5 (Risks & Roadmap) carries the risks and the MVP → next steps split.
 - Discovery: the brief and this file already answer most questions. Ask the user only about real gaps (at least two, as the skill requires), and never re-ask what is decided here.
-- Open questions for Cognivra go in `docs/QUESTIONS.md`, each with the assumption we use until they answer.
+- `docs/PRD.md` is the single project document: requirements, the build contract (§4.10 to §4.13), decision records (Appendix C) and open questions for Cognivra with the assumption we use until they answer (Appendix D).
 - Success criteria must be measurable and match the eval targets in section 7.
 - Anything not decided is marked `TBD`, never invented.
 
@@ -43,7 +43,7 @@ Use when writing or updating `docs/PRD.md`, and whenever scope, success criteria
 
 Applies to every code change. In this repo it means:
 
-- **Spec first:** `docs/SPEC.md` is the build contract. Read it before changing a module. If code and spec disagree, stop, ask, then update the spec before the code.
+- **Spec first:** `docs/PRD.md` (§4.10 to §4.13) is the build contract. Read it before changing a module. If code and PRD disagree, stop, ask, then update the PRD before the code.
 - **Atomic changes:** code and its tests together; each change passes `make check` (lint, types, tests) before it is called done.
 - **Git:** follow `.claude/rules/git-workflow.md`, which is the user's standing direction and overrides the skill's "no git modifications" default: commit on `dev` after every finished step, fix or enhancement; push `dev` and open or update the `dev → main` pull request at the end of each PRD phase and after each fix or enhancement, using the `checkpoint` skill. Never commit or push to `main`, never force-push, never merge.
 - **Stop and ask** before adding `# type: ignore`, `noqa`, `Any`, or any suppression, and whenever requirements are unclear.
@@ -66,7 +66,7 @@ Applies to every code change. In this repo it means:
 | Validation | Plain Python functions. **No LLM in validation** |
 | Money | `decimal.Decimal`, quantised to 2 places. Never `float` for money |
 | Database | PostgreSQL 16, SQLAlchemy 2 (typed ORM), psycopg 3. Schema from `db/init.sql` (no migration tool within the timebox) |
-| Tracing and eval | **Langfuse v4**, self-hosted on our VM. Use the Langfuse Python SDK release that matches server v4 |
+| Tracing and eval | **Langfuse v4**, self-hosted on our VM. Use the Langfuse Python SDK v4 (`langfuse>=4,<5`): SDK v5 needs server ≥ 4.59.0 and the VM runs 4.56.0 (PRD D-006) |
 | UI | Server-rendered: FastAPI + Jinja2 + HTMX + Tailwind, served by the same container as the API. No JS build step |
 | Containers | `Dockerfile` (multi-stage, slim) + `docker-compose.yml` (`api`, `db`) |
 | Quality | pytest (unit tests never call the LLM), ruff (lint + format), mypy (types) |
@@ -122,7 +122,7 @@ Module boundaries (each step is a pure function or a thin adapter, easy to test 
 ## 6. Domain rules (from `data/samples/README.txt`)
 
 - `invoice_date`: ISO `YYYY-MM-DD`, or `null` when the written date is not a real date.
-- Date parsing order for numeric dates: **day first** (`03/11/2026` → 2026-11-03, `12.11.2026` → 2026-11-12). ISO and month-name formats are unambiguous. This assumption goes in `docs/QUESTIONS.md` and in the PRD risks (US-style MM/DD would break it).
+- Date parsing order for numeric dates: **day first** (`03/11/2026` → 2026-11-03, `12.11.2026` → 2026-11-12). ISO and month-name formats are unambiguous. This assumption is in the PRD open questions (Appendix D, Q1) and risks (US-style MM/DD would break it).
 - `currency`: ISO 4217 code whatever symbol is used. Initial map: `SAR, SR, ر.س → SAR` · `USD, $, US$ → USD` · `EUR, € → EUR` · `DZD, DA, دج → DZD`. Unknown symbol → `null` → rejected (required field missing).
 - Numbers: plain decimals with two places. A discount is a line item with a **negative amount**.
 - `status`: `accepted` or `rejected`. A rejected invoice carries the reason(s); the wording may differ from `expected.json`, the cause must match.
@@ -131,7 +131,7 @@ Module boundaries (each step is a pure function or a thin adapter, easy to test 
   - `sum(line_items.amount) + tax_amount == total` (exact, after quantising to 2 places),
   - `invoice_date` is a valid date,
   - `supplier_name`, `invoice_number`, `invoice_date`, `currency` and `total` are present.
-- Not part of acceptance (recorded as **warnings** only): `quantity × unit_price != amount` on a line. Record the reasoning in `docs/DECISIONS.md`.
+- Not part of acceptance (recorded as **warnings** only): `quantity × unit_price != amount` on a line. The reasoning is PRD decision D-002.
 
 Known traps in the samples (the eval must show we handle them):
 `invoice_04` totals do not add up by 100 → rejected · `invoice_07` date `31/02/2026` → rejected, date `null` · `invoice_09` no invoice number → rejected · `invoice_03` French number format, `DA` · `invoice_05` negative discount line · `invoice_06/08` one-line invoices, no table · `invoice_10` `US$`.
@@ -206,12 +206,10 @@ document-intake-service/
 │   └── skills/                # prd, software-engineer (pinned in skills-lock.json), deploy, checkpoint
 ├── skills-lock.json
 ├── docs/
-│   ├── PRD.md                 # written with the prd skill
-│   ├── SPEC.md                # build contract for the agent
-│   ├── QUESTIONS.md           # open questions for Cognivra + working assumptions
-│   ├── DECISIONS.md           # short decision records
-│   ├── NOTE.md                # agent errors log + final half-page note
-│   └── PROMPTS.md             # prompts given to the coding agent, in order
+│   ├── PRD.md                 # single project doc: requirements, build contract, decisions, open questions
+│   ├── LOOP_PROMPT.md         # build loop prompt (/loop)
+│   ├── NOTE.md                # agent errors log + final half-page note (created by the first checkpoint)
+│   └── PROMPTS.md             # prompts given to the coding agent, in order (created by the first checkpoint)
 ├── app/                       # see section 4
 │   └── extraction/prompts/    # extract_v1.md, ...
 ├── db/init.sql
