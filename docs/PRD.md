@@ -759,6 +759,7 @@ Summary of the decisions; the full records (context, decision, consequences) are
 | D-009 | Money serialised as 2-decimal strings in the API |
 | D-010 | Eval results stored in Langfuse (primary) and PostgreSQL (UI, offline fallback), from one comparator |
 | D-011 | Langfuse reachability uses `GET /api/public/health` (no auth, 200 = up) |
+| D-012 | Container checks run on the VM; phase-check deploys of `dev` HEAD have standing approval |
 
 ### 4.10 Build Contract
 
@@ -1703,7 +1704,7 @@ Integration tests run `TRUNCATE eval_results, line_items, invoices, eval_runs` b
 
 ### 5.1 Delivery Phases (within the 180-minute timebox)
 
-Each phase ends green: `make check` passes and `make up` gives healthy containers before the next starts. Commits only when the author asks, one atomic change per commit, conventional messages.
+Each phase ends green: `make check` passes and `make up` gives healthy containers before the next starts. Container checks run on the VM, not on local Docker (D-012): in every "done when" below, `make up` means a deploy of `dev` HEAD with the deploy skill procedure, `localhost:8090` is the VM's `127.0.0.1:8090` (or the SSH tunnel), and `make test` / `make eval-replay` / `make eval` run as the same `docker compose -p document-intake ... run --rm api ...` command from the release directory with `shared/.env`. Commits only when the author asks, one atomic change per commit, conventional messages.
 
 | Phase | Name | Minutes | Cumulative |
 |---|---|---|---|
@@ -1982,6 +1983,13 @@ One record per decision: context, decision, consequences. New records are append
 - **Context**: `/health` reports whether Langfuse is reachable without ever failing because of it (§4.2.6). The web container exposes `GET /api/public/health` (no authentication; 200 when the API is running, 503 otherwise; the database is checked only with `?failIfDatabaseUnavailable=true`) and `GET /api/public/ready` (500 during shutdown).
 - **Decision**: Probe `GET {LANGFUSE_HOST}/api/public/health` without the database flag, timeout 2 s, result cached 30 s. 200 → `"ok"`; any other status, timeout or connection error → `"unreachable"`; empty `LANGFUSE_HOST` → `"disabled"`.
 - **Consequences**: The probe needs no keys, so a wrong key pair still shows `"ok"`; key errors surface as `langfuse_error` warnings when tracing or eval calls the SDK.
+
+### D-012 — Container checks run on the VM
+
+- **Status**: Accepted, 2026-11-27 (author decision)
+- **Context**: The service runs on the shared VM; the author's machine does not run Docker. The "done when" checks were written for a local stack (`make up`, `make test`, `make eval` "local only"), and the deployment rules asked before every deploy.
+- **Decision**: Locally only `make check` runs. At the end of each phase (or when a step needs a running stack) the build loop deploys the committed `dev` HEAD to the VM with the deploy skill procedure, without asking each time, and runs the container checks there (health, `make test`, `make eval-replay`). A live `make eval` on the VM is still asked each time. Recorded in `.claude/rules/deployment.md` (standing approval).
+- **Consequences**: The VM runs `dev` builds between phases, so it is not a stable demo until a release from `main` is deployed. Replay eval writes `source = eval` rows to the VM database. Integration tests truncate tables before each test, so they must run against a separate test database on the same server, never the service database (set up in Phase 4, step 6). The volume is never deleted. A failed phase deploy rolls back to the last recorded release.
 
 ## Appendix D — Open Questions for Cognivra
 

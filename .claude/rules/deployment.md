@@ -14,8 +14,17 @@ The service is deployed with Docker Compose on our own VM. The VM is **shared**:
 
 ## Ask first
 
-- Every deploy (`/deploy` runs only when the user asks).
-- Running `make eval` on the VM: it calls the paid LLM API.
+- Every deploy (`/deploy` runs only when the user asks), except the phase checks below.
+- Running a live `make eval` on the VM: it calls the paid LLM API.
+
+## Standing approval: phase checks on the VM
+
+The service runs on the VM, not on local Docker (user decision, 2026-11-27; PRD D-012). The build loop may, without asking each time:
+
+- deploy the committed `dev` HEAD to the VM at the end of a PRD phase (or when a step needs a running stack), following the deploy skill procedure (preflight, release, verify, rollback on failure, record);
+- run that phase's container checks there: `ps` health, `curl http://127.0.0.1:8090/health`, `make test` (integration tests, `run --rm api pytest`) and `make eval-replay` (no LLM cost), always with `-p document-intake` from the release directory.
+
+Still asked every time: a live `make eval` on the VM, public exposure, anything outside `/opt/document-intake-service`. Every rule under "Never" still holds.
 - Exposing the service publicly (through the VM's existing reverse proxy, with a domain and authentication). Default access is an SSH tunnel.
 - Any change to the VM outside `/opt/document-intake-service`.
 

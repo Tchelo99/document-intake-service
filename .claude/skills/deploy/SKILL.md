@@ -16,7 +16,7 @@ Arguments: none for a normal deploy; `rollback` to go back to the previous relea
 2. `make check` passes. If not, stop and report.
 3. Note `SHA=$(git rev-parse --short HEAD)` and the commit subject.
 4. `$SSH 'test -f $APP/shared/.env'` succeeds. If not, stop and ask the user to create it (list the variables from `.env.example`; never copy the local `.env`).
-5. Tell the user what will be deployed (sha, subject) and get a yes.
+5. Tell the user what will be deployed (sha, subject) and get a yes. Exception: a phase-check deploy of `dev` HEAD by the build loop has standing approval (`deployment.md`); report the sha and subject instead of asking.
 
 ## 2. Ship the release
 

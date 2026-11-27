@@ -240,7 +240,7 @@ Environment (see `.env.example`): `DATABASE_URL`, `LLM_BASE_URL`, `LLM_API_KEY`,
 
 Langfuse runs on the same VM in its own compose project: reach it from the `api` container through the host (`host.docker.internal`), not `localhost`.
 
-**Deployment:** Docker Compose on our shared VM. Rules in `.claude/rules/deployment.md` (always read before touching the VM); the procedure is the `/deploy` skill (`/deploy`, `/deploy rollback`, `/deploy status`), run only when the user asks. Connection details live only in `CLAUDE.local.md`, which is git-ignored: never copy them into a committed file.
+**Deployment:** Docker Compose on our shared VM. Rules in `.claude/rules/deployment.md` (always read before touching the VM); the procedure is the `/deploy` skill (`/deploy`, `/deploy rollback`, `/deploy status`), run only when the user asks, except the phase-check deploys of `dev` HEAD that the build loop runs under the standing approval in `deployment.md`. The service runs on the VM, not on local Docker: locally only `make check` runs. Connection details live only in `CLAUDE.local.md`, which is git-ignored: never copy them into a committed file.
 
 ---
 
