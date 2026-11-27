@@ -224,9 +224,9 @@ Why the line is drawn here: the brief's acceptance rule is arithmetic and calend
 | Setting | Value | Source |
 |---|---|---|
 | `model` | `LLM_MODEL=deepseek-flash` | DeepSeek pricing page: "Use `deepseek-flash` as the model name" |
-| Mode | **Non-thinking** (thinking is the default and must be disabled explicitly; exact request parameter verified in the DeepSeek thinking-mode guide in Phase 3) | Author decision: transcription needs no reasoning; fewer output tokens, lower latency and cost |
+| Mode | **Non-thinking**: `extra_body={"thinking": {"type": "disabled"}}` (thinking is the default, effort `high`) | Author decision: transcription needs no reasoning; fewer output tokens, lower latency and cost. Parameter from the DeepSeek API reference and thinking-mode guide (D-007) |
 | `response_format` | `{"type": "json_object"}`; the prompt contains the word "json" and an example of the output | DeepSeek JSON mode guide |
-| `temperature` | `0` if the model accepts it in non-thinking mode; if the docs or API say it is ignored, this is recorded in D-007 (Appendix C) | Determinism principle; to verify in Phase 3 |
+| `temperature` | `0` (range 0 to 2; the docs say it has no effect in thinking mode only). `top_p` is fixed at 1.0 in non-thinking mode and not sent | Determinism principle; DeepSeek API reference (D-007) |
 | `max_tokens` | `LLM_MAX_TOKENS` (default 2,000) so the JSON is never truncated | DeepSeek JSON guide recommends setting it |
 | Timeout | `LLM_TIMEOUT_SECONDS` (default 30) per call | Latency target (section 4.6) |
 | Transport retries | SDK default (2) for network errors, 429 and 5xx | Separate from the repair retry below |
@@ -1028,7 +1028,7 @@ class DeepSeekClient:                     # implements LLMClient
 `DeepSeekClient.complete()`:
 
 - `openai.OpenAI(base_url=settings.llm_base_url, api_key=..., timeout=settings.llm_timeout_seconds)` (SDK default `max_retries=2`).
-- `chat.completions.create(model=settings.llm_model, messages=..., response_format={"type": "json_object"}, max_tokens=settings.llm_max_tokens, temperature=0, extra_body=<non-thinking switch>)`. The non-thinking switch and whether `temperature` is honoured are verified in the DeepSeek docs in Phase 3 and recorded in D-007 before the code is written.
+- `chat.completions.create(model=settings.llm_model, messages=..., response_format={"type": "json_object"}, max_tokens=settings.llm_max_tokens, temperature=0, extra_body={"thinking": {"type": "disabled"}})`. The `thinking` object is not an OpenAI SDK argument, so it goes in `extra_body` (DeepSeek thinking-mode guide); `type: "disabled"` takes precedence over `reasoning_effort`. Verified in Phase 3, D-007.
 - Usage: `input_cache_hit = usage.prompt_cache_hit_tokens`, `input_cache_miss = usage.prompt_cache_miss_tokens`, `output = usage.completion_tokens` (missing → 0); `model_returned = response.model`; `content = choices[0].message.content or ""`.
 - `openai.APITimeoutError`, `APIConnectionError`, `APIStatusError` → `LLMClientError` with reason `"timeout after 30 s"`, `"connection error"` or `"HTTP <status>"`.
 
@@ -1956,12 +1956,18 @@ One record per decision: context, decision, consequences. New records are append
 - **Status**: Accepted, 2026-11-26
 - **Context**: The author chose DeepSeek-V4.1-Flash-1017. The DeepSeek pricing page lists it as the model version served by the API model name `deepseek-flash` (the legacy `deepseek-v4-flash` is routed to the same model). The model runs in thinking mode by default.
 - **Decision**: `LLM_MODEL=deepseek-flash`; thinking disabled; `response_format={"type": "json_object"}` with the word "json" and an example in the prompt; `max_tokens` set; `temperature=0` where honoured; exactly one repair retry including the validation error. The model string returned by the API is stored on every record.
-- **Consequences**: Fewer output tokens, lower latency and cost, more repeatable output. To confirm in Phase 3 and record here: the request parameter that disables thinking, and whether `temperature` is honoured in non-thinking mode.
+- **Consequences**: Fewer output tokens, lower latency and cost, more repeatable output.
+- **Facts checked 2026-11-27** (DeepSeek API reference "Create Chat Completion", guides "Thinking Mode" and "JSON Output", pricing page):
+  - Thinking is disabled with the request body field `thinking: {"type": "disabled"}`; with the OpenAI SDK it goes in `extra_body`. When the object is given, `type` takes precedence over `reasoning_effort` (`reasoning_effort="none"` would also disable it). Without either, thinking is on with effort `high`.
+  - `temperature` (0 to 2, default 1) "has no effect in thinking mode"; the docs do not restrict it in non-thinking mode, so `temperature=0` is sent. `top_p` is fixed at 1.0 in non-thinking mode (not sent). `presence_penalty` and `frequency_penalty` are deprecated and ignored (not sent).
+  - JSON mode: `response_format={"type": "json_object"}`, the word "json" and an example in the prompt, `max_tokens` set to avoid truncation (default 8K in non-thinking mode); `content` may be only whitespace with `finish_reason="stop"` (handled by the repair retry), and is cut off when `finish_reason="length"`. The docs do not tie JSON mode to a thinking mode; the first live call in Phase 3 confirms it in non-thinking mode.
+  - Usage fields: `prompt_cache_hit_tokens`, `prompt_cache_miss_tokens` (their sum is `prompt_tokens`), `completion_tokens`; `completion_tokens_details.reasoning_tokens` is for thinking mode and should be 0 or absent here.
+  - Response `model`: the docs' examples show `"deepseek-flash"`; the value actually returned is stored as `model_returned`.
 
 ### D-008 — Cost uses peak prices
 
 - **Status**: Accepted, 2026-11-26
-- **Context**: DeepSeek prices `deepseek-flash` at peak rates (01:00–04:00 and 06:00–10:00 UTC, weekdays) and at half price off-peak. Peak prices read on 2026-11-26, per 1M tokens: input cache hit $0.006, input cache miss $0.30, output $1.20 (table read in flattened form; mapping confirmed in Phase 3).
+- **Context**: DeepSeek prices `deepseek-flash` at peak rates (01:00–04:00 and 06:00–10:00 UTC, weekdays) and at half price off-peak. Peak prices read on 2026-11-26, per 1M tokens: input cache hit $0.006, input cache miss $0.30, output $1.20. Mapping re-checked 2026-11-27: rows "1M input tokens (cache hit)", "(cache miss)" and "1M output tokens", each with off-peak and peak sub-rows; `deepseek-flash` is the first of two model columns (flash: hit $0.003 / $0.006, miss $0.15 / $0.30, output $0.60 / $1.20 off-peak / peak; `deepseek-v4-pro` is higher on every row). The column order is read from the page's text order, consistent with the footnote that off-peak is half of peak.
 - **Decision**: Peak prices in `.env`; cost per document = cache-hit tokens × hit price + cache-miss tokens × miss price + output tokens × output price, summed over all calls, divided by 1,000,000. No time-of-day logic.
 - **Consequences**: Reported cost is an upper bound and the report says so. Prices change without code changes.
 
