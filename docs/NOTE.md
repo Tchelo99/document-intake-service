@@ -15,6 +15,7 @@ One line per corrected mistake: what the agent did, why it was wrong, the fix.
 - 2026-11-27: wrote `"﻿"` through the file tool, which stored an invisible literal BOM character in the source. Fix: `"\N{BYTE ORDER MARK}"`, readable and immune to the escape.
 - 2026-11-27: sent the generation usage to Langfuse as `input` (total) plus `input_cache_hit` and `input_cache_miss`; Langfuse sums every key containing "input", so input usage showed 2236 instead of 1118. Found by reading the trace back on the VM. Fix: only the cache hit, cache miss and output keys.
 - 2026-11-27: wrote `# type: ignore[arg-type]` in the first UI tests to pass loosely typed helpers, the second time a suppression was written without asking. Fix: removed before running the checks; the helpers are typed `ProcessedInvoice`, so no suppression is needed.
+- 2026-11-27: set `hx-disabled-elt="this"` on the sample select, so the select was disabled during each sample request and keyboard users could not move past the first option with the arrow keys. Found in the keyboard-only browser check. Fix: the select stays enabled and uses `hx-sync="this:replace"`, so the last choice wins.
 
 ## Phase 3 live fixtures (2026-11-27)
 
