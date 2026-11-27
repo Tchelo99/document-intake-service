@@ -1,5 +1,32 @@
 # Note
 
+## Summary
+
+All six brief requirements are delivered: a text API, LLM extraction, validation in code with rejections stored with their reasons, PostgreSQL, one command for the eval (accuracy per field, cost per document) and one for the containers. On top of that come the UI (Process, History, Evaluation), Langfuse traces, and a Langfuse dataset run per eval. Nothing in the cut order was cut. The live eval on the 10 samples scores 10/10 on every field with 0 false accepts, at about 0.00026 USD and 1 s per invoice.
+
+**What the agent got wrong, and how it was corrected.** The 12 entries are in the log below. They fall into three kinds:
+
+- **Unchecked assumptions about the environment.** It planned local Docker checks while the service runs on the VM, designed a deploy flow without asking how the author deploys, and ran pytest in a production image that has no dev dependencies. The author corrected all three; each became a decision record (D-012 to D-014).
+- **Breaking its own rules.** It twice wrote a `type: ignore` without asking, and once committed while `make check` was failing, because a pipe hid the exit code. These were caught before or right after commit. Checks now run with the exit code printed.
+- **Bugs only a real run could show.** Langfuse counted input tokens twice. On the UI, keyboard users could not get past the first sample, and the sample list logged console errors. All were found by reading the trace back on the VM and by a keyboard-only browser check, not by unit tests. That is why every phase ended with checks on the deployed stack.
+
+**Known gaps.**
+
+- With Langfuse down, the response still carries a `trace_url` for a trace that was never stored.
+- Our Langfuse server cannot read runs back through its API (v4 `events_only` mode).
+- A schema change has to be applied to the VM by hand.
+- The CSS exists only in the Docker image.
+- Ten samples prove little about harder invoices.
+
+**With two more days** (PRD §5.2, v1.1), in this order:
+
+1. 50 or more harder invoices, with a held-out set: US-style dates, OCR noise, credit notes, unknown currency symbols, injected instructions.
+2. A grounding check: every extracted value must appear in the source text.
+3. A review queue for rejected and low-confidence invoices.
+4. A subtotal cross-check warning.
+5. Alembic migrations.
+6. Upgrading the Langfuse server and moving to SDK v5.
+
 ## Agent errors log
 
 One line per corrected mistake: what the agent did, why it was wrong, the fix.
