@@ -1,0 +1,19 @@
+{
+  "file": "invoice_07.txt",
+  "text_sha256": "e15c8226801b3f59aabba28efc4134af527483c5c1df1d9dd163a9abc4bb0a68",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T12:53:04Z",
+  "calls": [
+    {
+      "content": "{\"supplier_name\": \"Sample IT Parts Trading\", \"invoice_number\": \"SIP-2026-309\", \"date_raw\": \"31/02/2026\", \"currency_raw\": \"USD\", \"total\": \"2041.20\", \"tax_amount\": \"97.20\", \"line_items\": [{\"description\": \"USB-C dock\", \"quantity\": \"10\", \"unit_price\": \"84.90\", \"amount\": \"849.00\"}, {\"description\": \"27-inch monitor\", \"quantity\": \"5\", \"unit_price\": \"219.00\", \"amount\": \"1095.00\"}]}",
+      "usage": {
+        "input_cache_hit": 768,
+        "input_cache_miss": 343,
+        "output": 131
+      },
+      "model_returned": "deepseek-flash",
+      "latency_ms": 893
+    }
+  ]
+}

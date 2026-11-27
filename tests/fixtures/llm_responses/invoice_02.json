@@ -1,0 +1,19 @@
+{
+  "file": "invoice_02.txt",
+  "text_sha256": "97fbb131f6f85cffb34ad32d40a1e0820497f8a84412bdfb186d54725754b4a7",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T12:53:00Z",
+  "calls": [
+    {
+      "content": "{\n  \"supplier_name\": \"Sample Cloud Hosting LLC\",\n  \"invoice_number\": \"SCH-88213\",\n  \"date_raw\": \"14 October 2026\",\n  \"currency_raw\": \"$\",\n  \"total\": \"545.10\",\n  \"tax_amount\": \"0.00\",\n  \"line_items\": [\n    {\"description\": \"Virtual server, 8 vCPU, monthly\", \"quantity\": \"3\", \"unit_price\": \"160.00\", \"amount\": \"480.00\"},\n    {\"description\": \"Object storage, per 100 GB\", \"quantity\": \"7\", \"unit_price\": \"2.30\", \"amount\": \"16.10\"},\n    {\"description\": \"Support plan, standard\", \"quantity\": \"1\", \"unit_price\": \"49.00\", \"amount\": \"49.00\"}\n  ]\n}",
+      "usage": {
+        "input_cache_hit": 768,
+        "input_cache_miss": 359,
+        "output": 179
+      },
+      "model_returned": "deepseek-flash",
+      "latency_ms": 1614
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "file": "invoice_09.txt",
+  "text_sha256": "dded2ff030eb014a15b7b738202d3278032c7b68ccaed79577f181d83d9f562d",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T12:53:06Z",
+  "calls": [
+    {
+      "content": "{\"supplier_name\": \"Demo Maintenance Co.\", \"invoice_number\": null, \"date_raw\": \"2026-11-16\", \"currency_raw\": \"SAR\", \"total\": \"2070.00\", \"tax_amount\": \"270.00\", \"line_items\": [{\"description\": \"Air-conditioning service visit\", \"quantity\": \"6\", \"unit_price\": \"210.00\", \"amount\": \"1260.00\"}, {\"description\": \"Filter replacement\", \"quantity\": \"12\", \"unit_price\": \"45.00\", \"amount\": \"540.00\"}]}",
+      "usage": {
+        "input_cache_hit": 768,
+        "input_cache_miss": 326,
+        "output": 124
+      },
+      "model_returned": "deepseek-flash",
+      "latency_ms": 825
+    }
+  ]
+}

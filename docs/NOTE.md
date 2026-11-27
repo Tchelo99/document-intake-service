@@ -13,3 +13,11 @@ One line per corrected mistake: what the agent did, why it was wrong, the fix.
 - 2026-11-27: wrote the `totals_mismatch` message test with invoice_04's lines and tax but a stated total that added up (4439.00), so the test expected a failure that could not happen. Fix: the stated total from `expected.json` (4539.00), difference -100.00.
 - 2026-11-27: committed the intake adapter while `make check` failed (ruff RUF043), because the command piped `make check` into `grep`, which hid its exit code. Fix: the unpushed commit was amended after the fix; checks now run as `make check > log; echo exit=$?`.
 - 2026-11-27: wrote `"﻿"` through the file tool, which stored an invisible literal BOM character in the source. Fix: `"\N{BYTE ORDER MARK}"`, readable and immune to the escape.
+
+## Phase 3 live fixtures (2026-11-27)
+
+Recorded with `deepseek-flash`, prompt `v1`, non-thinking mode, temperature 0: 10 calls, no repair retry, every response valid json on the first call.
+
+- Differences between the LLM fixtures and the hand-written as-written fixtures: **none**. All 10 raw extractions are field-for-field identical (dates and currencies as written, e.g. invoice_03 `currency_raw: "DA"`, `total: "320824.00"`; invoice_07 `date_raw: "31/02/2026"`; invoice_09 `invoice_number: null`).
+- Through the code side (normalise, validate, compare): 10/10 exact match, status 10/10, causes 3/3, no warnings.
+- Cost at peak prices: 0.003184 USD for the 10 (0.000212 to 0.000556 per document). Latency 802 to 1820 ms per call.

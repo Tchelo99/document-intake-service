@@ -1,0 +1,19 @@
+{
+  "file": "invoice_10.txt",
+  "text_sha256": "139a7a780341f0f4c7001ab60df101e733de22adb7418b18f80b4f6b943ff278",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T12:53:07Z",
+  "calls": [
+    {
+      "content": "{\"supplier_name\": \"Sample Translation Bureau\", \"invoice_number\": \"STB-26-0918\", \"date_raw\": \"18 November 2026\", \"currency_raw\": \"US$\", \"total\": \"1986.60\", \"tax_amount\": \"180.60\", \"line_items\": [{\"description\": \"Translation, per word\", \"quantity\": \"18450\", \"unit_price\": \"0.08\", \"amount\": \"1476.00\"}, {\"description\": \"Proofreading, per hour\", \"quantity\": \"6\", \"unit_price\": \"35.00\", \"amount\": \"210.00\"}, {\"description\": \"Rush fee\", \"quantity\": \"1\", \"unit_price\": \"120.00\", \"amount\": \"120.00\"}]}",
+      "usage": {
+        "input_cache_hit": 768,
+        "input_cache_miss": 361,
+        "output": 165
+      },
+      "model_returned": "deepseek-flash",
+      "latency_ms": 1069
+    }
+  ]
+}

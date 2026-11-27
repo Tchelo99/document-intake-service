@@ -45,3 +45,17 @@ fix the pytest issue on the vm now
 ```
 
 Recorded as PRD D-014.
+
+## 5. Live fixture recording (2026-11-27)
+
+After the agent finished the Phase 3 code and asked before spending on live calls, the user first answered "Not now", then:
+
+```
+continue the build loop
+```
+
+and, when asked again whether to record the 10 live fixtures:
+
+```
+Record fixtures now
+```

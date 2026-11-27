@@ -1,0 +1,19 @@
+{
+  "file": "invoice_03.txt",
+  "text_sha256": "4cb833ad5e8a1b4a4c79785501f68e89f62e3489b4ce8676f049d326347f9379",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T12:53:01Z",
+  "calls": [
+    {
+      "content": "{\"supplier_name\": \"Demo Fournitures SARL\", \"invoice_number\": \"F-2026/0457\", \"date_raw\": \"03/11/2026\", \"currency_raw\": \"DA\", \"total\": \"320824.00\", \"tax_amount\": \"51224.00\", \"line_items\": [{\"description\": \"Chaise de bureau\", \"quantity\": \"8\", \"unit_price\": \"14500.00\", \"amount\": \"116000.00\"}, {\"description\": \"Bureau 140 cm\", \"quantity\": \"4\", \"unit_price\": \"32000.00\", \"amount\": \"128000.00\"}, {\"description\": \"Lampe de bureau\", \"quantity\": \"8\", \"unit_price\": \"3200.00\", \"amount\": \"25600.00\"}]}",
+      "usage": {
+        "input_cache_hit": 768,
+        "input_cache_miss": 367,
+        "output": 174
+      },
+      "model_returned": "deepseek-flash",
+      "latency_ms": 1264
+    }
+  ]
+}

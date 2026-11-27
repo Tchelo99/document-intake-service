@@ -1,0 +1,19 @@
+{
+  "file": "invoice_05.txt",
+  "text_sha256": "cec6af1ad4c39e9907158060f778bb8416f1f6e1710ced293d2e605411831ce9",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T12:53:03Z",
+  "calls": [
+    {
+      "content": "{\n  \"supplier_name\": \"Example Freight Services\",\n  \"invoice_number\": \"EFS/26/1190\",\n  \"date_raw\": \"Oct 28, 2026\",\n  \"currency_raw\": \"EUR\",\n  \"total\": \"740.40\",\n  \"tax_amount\": \"123.40\",\n  \"line_items\": [\n    {\"description\": \"Pallet transport, zone 2\", \"quantity\": \"5\", \"unit_price\": \"118.40\", \"amount\": \"592.00\"},\n    {\"description\": \"Customs paperwork\", \"quantity\": \"1\", \"unit_price\": \"75.00\", \"amount\": \"75.00\"},\n    {\"description\": \"Loyalty discount\", \"quantity\": \"1\", \"unit_price\": \"-50.00\", \"amount\": \"-50.00\"}\n  ]\n}",
+      "usage": {
+        "input_cache_hit": 768,
+        "input_cache_miss": 354,
+        "output": 178
+      },
+      "model_returned": "deepseek-flash",
+      "latency_ms": 896
+    }
+  ]
+}

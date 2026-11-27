@@ -1,0 +1,19 @@
+{
+  "file": "invoice_06.txt",
+  "text_sha256": "a078fe2031cb92cf974b7b4ffe12cf10d6baeaecac3e8ebdd9f1eeffe697e683",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T12:53:04Z",
+  "calls": [
+    {
+      "content": "{\"supplier_name\": \"Demo Catering House\", \"invoice_number\": \"DC-5521\", \"date_raw\": \"2026-11-09\", \"currency_raw\": \"SR\", \"total\": \"2386.25\", \"tax_amount\": \"311.25\", \"line_items\": [{\"description\": \"Lunch box, standard\", \"quantity\": \"40\", \"unit_price\": \"32.00\", \"amount\": \"1280.00\"}, {\"description\": \"Coffee service, half day\", \"quantity\": \"2\", \"unit_price\": \"275.00\", \"amount\": \"550.00\"}, {\"description\": \"Bottled water, carton\", \"quantity\": \"10\", \"unit_price\": \"18.50\", \"amount\": \"185.00\"}, {\"description\": \"Delivery\", \"quantity\": \"1\", \"unit_price\": \"60.00\", \"amount\": \"60.00\"}]}",
+      "usage": {
+        "input_cache_hit": 768,
+        "input_cache_miss": 342,
+        "output": 196
+      },
+      "model_returned": "deepseek-flash",
+      "latency_ms": 975
+    }
+  ]
+}
