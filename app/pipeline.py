@@ -1,5 +1,6 @@
 """intake -> extract -> normalise -> validate -> persist (PRD §4.10.9)."""
 
+import logging
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -18,7 +19,7 @@ from app.domain.models import (
     ValidationOutcome,
     failure_details,
 )
-from app.extraction.client import ChatMessage, LLMCall, LLMClient
+from app.extraction.client import ChatMessage, LLMCall, LLMClient, LLMClientError
 from app.extraction.extract import (
     ExtractionFailed,
     LLMUnavailable,
@@ -27,12 +28,16 @@ from app.extraction.extract import (
     parse_raw_extraction,
 )
 from app.extraction.prompt import load_prompt
-from app.intake.text import clean_text
+from app.intake.text import clean_text, text_sha256
 from app.normalise.invoice import normalise_invoice
 from app.observability.cost import Prices, cost_usd, total_usage
 from app.observability.tracing import Tracer
 from app.storage.repository import save_invoice
 from app.validation.validate import validate
+
+TRACE_NAME = "invoice-intake"
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -74,14 +79,19 @@ def process_invoice(
         "source": source.value,
         "prompt_version": settings.prompt_version,
         "model": settings.llm_model,
+        "git_sha": settings.git_sha,
     }
     with deps.tracer.trace(
-        "process_invoice", metadata=metadata, tags=[f"source:{source}"]
+        TRACE_NAME,
+        metadata=metadata,
+        tags=[f"source:{source}"],
+        input={"text": text, "source_name": source_name},
     ) as trace:
-        with deps.tracer.span("intake"):
+        with deps.tracer.span("intake", input={"chars": len(text), "source": source.value}) as span:
             cleaned = clean_text(text, settings.max_invoice_chars)
+            span.set_output({"chars": len(cleaned), "text_sha256": text_sha256(cleaned)})
         steps = run_steps(cleaned, settings=settings, llm=deps.llm, tracer=deps.tracer)
-        with deps.tracer.span("persist"):
+        with deps.tracer.span("persist") as span:
             processed = build_processed(
                 steps,
                 source=source,
@@ -92,28 +102,42 @@ def process_invoice(
             )
             with deps.session_factory() as session, session.begin():
                 save_invoice(session, processed, cleaned, steps.calls, eval_run_id)
+            span.set_output({"invoice_id": str(processed.id)})
         trace.update(
             output={"status": processed.status.value, "invoice_id": str(processed.id)},
             tags=[f"status:{processed.status}", f"source:{source}"],
         )
+    log_processed(processed)
     return processed
 
 
 def run_steps(cleaned: str, *, settings: Settings, llm: LLMClient, tracer: Tracer) -> StepsResult:
     client = TracedClient(llm, tracer, settings)
-    with tracer.span("extract"):
+    with tracer.span("extract") as span:
         try:
             result = extract(cleaned, client, load_prompt(settings.prompt_version))
         except ExtractionFailed as error:
+            span.set_output(
+                {"error_code": FailureCode.EXTRACTION_FAILED, "error": error.last_error}
+            )
             failure = Failure(FailureCode.EXTRACTION_FAILED, error.last_error)
             return StepsResult(calls=error.calls, invoice=None, outcome=None, failure=failure)
         except LLMUnavailable as error:
+            span.set_output({"error_code": FailureCode.LLM_UNAVAILABLE, "error": error.reason})
             failure = Failure(FailureCode.LLM_UNAVAILABLE, error.reason)
             return StepsResult(calls=error.calls, invoice=None, outcome=None, failure=failure)
-    with tracer.span("normalise"):
+        span.set_output(result.raw.model_dump(mode="json"))
+    with tracer.span("normalise", input=result.raw.model_dump(mode="json")) as span:
         invoice, normalise_warnings = normalise_invoice(result.raw)
-    with tracer.span("validate"):
+        span.set_output(
+            {
+                "invoice": invoice.model_dump(mode="json"),
+                "warnings": [warning.model_dump(mode="json") for warning in normalise_warnings],
+            }
+        )
+    with tracer.span("validate") as span:
         outcome = validate(invoice, normalise_warnings)
+        span.set_output(outcome.model_dump(mode="json"))
     return StepsResult(calls=result.calls, invoice=invoice, outcome=outcome, failure=None)
 
 
@@ -168,18 +192,37 @@ class TracedClient:
         self._count = 0
 
     def complete(self, messages: list[ChatMessage]) -> LLMCall:
-        call = self._inner.complete(messages)
         self._count += 1
-        self._tracer.generation(
+        with self._tracer.generation(
             f"extract.call_{self._count}",
             model=self._settings.llm_model,
             prompt_version=self._settings.prompt_version,
             input=messages,
-            call=call,
-            cost=cost_usd(call.usage, self._prices),
-            error=_schema_error(call.content),
-        )
+        ) as generation:
+            try:
+                call = self._inner.complete(messages)
+            except LLMClientError as error:
+                generation.fail(error.reason)
+                raise
+            generation.record(call, cost_usd(call.usage, self._prices), _schema_error(call.content))
         return call
+
+
+def log_processed(processed: ProcessedInvoice) -> None:
+    """One invoice_processed line; never the invoice text or LLM content (PRD §4.10.12)."""
+    logger.info(
+        "invoice_processed",
+        extra={
+            "invoice_id": str(processed.id),
+            "source": processed.source.value,
+            "status": processed.status.value,
+            "attempts": processed.attempts,
+            "tokens": processed.tokens.model_dump(),
+            "cost_usd": f"{processed.cost_usd:.6f}",
+            "latency_ms": processed.latency_ms,
+            "error_code": processed.error_code,
+        },
+    )
 
 
 def _schema_error(content: str) -> str | None:

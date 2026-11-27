@@ -57,5 +57,7 @@ def add_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def internal_error(request: Request, error: Exception) -> JSONResponse:
-        logger.exception("request_failed", extra={"path": request.url.path})
+        logger.exception(
+            "request_failed", extra={"path": request.url.path, "error_code": "internal_error"}
+        )
         return error_response(500, "internal_error", "Internal error.")

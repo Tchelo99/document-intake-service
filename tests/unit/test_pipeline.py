@@ -11,7 +11,7 @@ from app.eval.samples import load_samples
 from app.extraction.client import ChatMessage, LLMCall, LLMClientError
 from app.extraction.replay import ReplayClient
 from app.intake.text import clean_text
-from app.observability.tracing import SpanHandle, Tracer
+from app.observability.tracing import GenerationHandle, SpanHandle, Tracer
 from app.pipeline import StepsResult, build_processed, run_steps
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,18 +45,21 @@ class RecordingTracer(Tracer):
         self.spans.append(name)
         yield SpanHandle()
 
+    @contextmanager
     def generation(
-        self,
-        name: str,
-        *,
-        model: str,
-        prompt_version: str,
-        input: list[ChatMessage],
-        call: LLMCall,
-        cost: Decimal,
-        error: str | None,
-    ) -> None:
-        self.generations.append((name, cost, error))
+        self, name: str, *, model: str, prompt_version: str, input: list[ChatMessage]
+    ) -> Iterator[GenerationHandle]:
+        yield RecordingGeneration(self.generations, name)
+
+
+class RecordingGeneration(GenerationHandle):
+    def __init__(self, generations: list[tuple[str, Decimal, str | None]], name: str) -> None:
+        super().__init__()
+        self._generations = generations
+        self._name = name
+
+    def record(self, call: LLMCall, cost: Decimal, error: str | None) -> None:
+        self._generations.append((self._name, cost, error))
 
 
 class ScriptedClient:

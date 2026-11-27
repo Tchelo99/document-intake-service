@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app.api.errors import add_error_handlers
 from app.api.routes import router as invoices_router
 from app.config import get_settings
+from app.observability.logging import configure_logging
 from app.observability.tracing import LangfuseHealthProbe, LangfuseStatus
 from app.storage.db import database_is_reachable, get_engine
 
@@ -49,4 +50,5 @@ def create_app() -> FastAPI:
     return app
 
 
+configure_logging()
 app = create_app()

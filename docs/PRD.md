@@ -1480,17 +1480,20 @@ class Tracer:
     def __init__(self, settings: Settings) -> None    # Langfuse SDK v4 client, or disabled when host/keys are empty
     def is_reachable(self) -> bool
     @contextmanager
-    def trace(self, name: str, *, metadata: dict[str, str], tags: list[str]) -> Iterator[TraceHandle]
+    def trace(self, name: str, *, metadata: dict[str, str], tags: list[str],
+              input: object | None = None) -> Iterator[TraceHandle]   # handle.update(output=, tags=) at the end
     @contextmanager
     def span(self, name: str, *, input: object | None = None) -> Iterator[SpanHandle]
-    def generation(self, name: str, *, model: str, prompt_version: str, input: list[ChatMessage],
-                   call: LLMCall, cost: Decimal, error: str | None) -> None
+    @contextmanager
+    def generation(self, name: str, *, model: str, prompt_version: str,
+                   input: list[ChatMessage]) -> Iterator[GenerationHandle]
+        # around the LLM call, so its duration is real; handle.record(call, cost, error) or handle.fail(reason)
     def flush(self) -> None
 
 def trace_url(settings: Settings, trace_id: str | None) -> str | None
 ```
 
-Every method catches every SDK exception, logs one `langfuse_error` warning per request, and continues; disabled or failing, handles are no-ops and `trace_id` is `None`. The exact SDK v4 calls (observations, attribute propagation, usage and cost fields) come from the Langfuse v4 Python docs in Phase 6. Metadata values are strings of at most 200 characters. Trace content: §4.7.
+Every method catches every SDK exception, logs one `langfuse_error` warning per request, and continues; disabled or failing, handles are no-ops and `trace_id` is `None`. SDK v4 calls (checked in the installed 4.18.0 source in Phase 6): every observation is `client.start_as_current_observation(name=, as_type="span" | "generation", input=, model=, version=)`, so children nest through the OpenTelemetry context; trace name, tags and metadata come from `propagate_attributes(trace_name=, tags=, metadata=)`, which applies to the active span and new children, so the status tag and invoice id are propagated at the end while the root span is still active; a generation is updated with `usage_details` (`input`, `input_cache_hit`, `input_cache_miss`, `output`), `cost_details={"total": cost}`, `level` and `status_message`; the trace id is the observation's `trace_id`. Metadata values are strings of at most 200 characters. Trace content: §4.7.
 
 **Logging (`logging.py`)**: `configure_logging()` at startup; root logger, INFO, stdout, one JSON object per line with `ts`, `level`, `event` and event fields. Events: `invoice_processed` (`invoice_id`, `source`, `status`, `attempts`, `tokens`, `cost_usd`, `latency_ms`, `error_code`), `langfuse_error` (`operation`, `error`), `request_failed` (`path`, `error_code`). Never log invoice text, LLM content or keys.
 
