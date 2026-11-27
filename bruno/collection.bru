@@ -1,0 +1,33 @@
+docs {
+  # document-intake-service API
+
+  Takes a supplier invoice as plain text and returns its structured fields. The LLM reads, the code decides: acceptance is decided by validation rules in code.
+
+  ## Environments
+
+  - `local`: `http://localhost:8090`, the API through the SSH tunnel to the VM (see README) or a local `make up`.
+
+  ## Status codes
+
+  | Code | Meaning |
+  |---|---|
+  | 200 | processed; `status` is `accepted` or `rejected` (with `rejection_reasons`). A rejected invoice is a business result, not an error |
+  | 404 | `not_found`: no stored invoice with that id |
+  | 422 | `invalid_input`: body invalid, text empty or too long. Nothing is stored |
+  | 502 | `extraction_failed` or `llm_unavailable`: no valid extraction; stored with status `failed` |
+  | 503 | `/health` only: database unreachable |
+
+  Every error body has the shape `{"error": {"code", "message", "details", "invoice_id"}}`.
+
+  Money is returned as strings with 2 decimals (`"4539.00"`), never floats. Dates are ISO `YYYY-MM-DD` or `null`.
+
+  ## Cost
+
+  Each `POST /api/invoices` with text calls the DeepSeek API (a fraction of a US cent per invoice, see `meta.cost_usd`). The GET requests and the invalid-input request cost nothing.
+
+  ## Running
+
+  Run `Process accepted invoice` first: it stores the new id in the `invoiceId` runtime variable used by `Get invoice by id`.
+
+  CLI: `bru run --env local` from this folder (Bruno CLI, `@usebruno/cli`).
+}

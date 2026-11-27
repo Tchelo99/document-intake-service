@@ -22,6 +22,7 @@ make eval                # the 10 samples against the live LLM: accuracy per fie
 | `make check` | ruff lint and format check, mypy (strict), unit tests (no network, no database) |
 | `make test` | all tests in a container with dev dependencies, against the `<POSTGRES_DB>_test` database |
 | `make logs` | API logs: one JSON line per event, never the invoice text |
+| `make bruno` | the Bruno collection against `http://localhost:8090` (needs the Bruno CLI; the four sample `POST`s call the LLM) |
 
 Langfuse is optional: with `LANGFUSE_HOST` empty or unreachable the service and the eval work the same, without traces.
 
@@ -45,6 +46,28 @@ curl -s -X POST http://localhost:8090/api/invoices \
 | `GET /health` | database and Langfuse reachability |
 
 Money is returned as strings with 2 decimals (`"4539.00"`), never as floats. A rejected invoice is a business result (HTTP 200), not an error.
+
+**Bruno collection** in [`bruno/`](bruno/): every endpoint with documentation and tests, including one accepted and three rejected samples (04 totals, 07 date, 09 number), invalid input and an unknown id. Open the folder in [Bruno](https://www.usebruno.com/) and pick the `local` environment (`http://localhost:8090`), or run it with the [Bruno CLI](https://docs.usebruno.com/bru-cli/overview) (`npm install -g @usebruno/cli`):
+
+```bash
+make bruno                                               # whole collection, health first
+cd bruno && bru run --env local -r --reporter-json bruno-report.json   # same, with a JSON report
+```
+
+Against the VM, open the SSH tunnel to port 8090 first. The four `POST` samples call the LLM; the other requests cost nothing.
+
+Last run against the VM (release `03d2fa5`, 2026-11-27):
+
+| Request | Result |
+|---|---|
+| `GET /health` | 200, database and Langfuse ok |
+| `POST` invoice_01 | 200 `accepted` |
+| `POST` invoice_04 / 07 / 09 | 200 `rejected`: `totals_mismatch` / `invoice_date_invalid` / `missing_field` (`invoice_number`) |
+| `POST` empty text | 422 `invalid_input` |
+| `GET` list, by id, unknown id | 200, 200, 404 `not_found` |
+| Total | 9/9 requests, 13/13 tests, 0.000968 USD for the four LLM calls, about 0.9 s each |
+
+The live OpenAPI schema is at `/docs` and `/openapi.json`.
 
 ## Results on the 10 samples
 

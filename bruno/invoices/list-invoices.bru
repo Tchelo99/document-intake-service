@@ -1,0 +1,39 @@
+meta {
+  name: List invoices
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/invoices?limit=20&offset=0
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+  offset: 0
+  ~status: rejected
+  ~source: api
+}
+
+tests {
+  test("returns a page of summaries", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().items).to.be.an("array");
+    expect(res.getBody().limit).to.equal(20);
+  });
+}
+
+docs {
+  `GET /api/invoices`: stored invoices, newest first.
+
+  | Query | Values | Default |
+  |---|---|---|
+  | `status` | `accepted`, `rejected`, `failed` | all |
+  | `source` | `api`, `ui`, `eval` | all |
+  | `limit` | 1 to 200 | 50 |
+  | `offset` | 0 or more | 0 |
+
+  Each item: `id`, `created_at`, `status`, `supplier_name`, `invoice_number`, `total`, `currency`, `invoice_date`, `source`. Enable the disabled `status` or `source` params to filter.
+}

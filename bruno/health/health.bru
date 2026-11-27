@@ -1,0 +1,28 @@
+meta {
+  name: Health
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns 200 when the database is reachable", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("ok");
+    expect(res.getBody().database).to.equal("ok");
+  });
+}
+
+docs {
+  `GET /health`: reachability of the service and its dependencies.
+
+  - `200` `{"status": "ok", "database": "ok", "langfuse": ...}`
+  - `503` `{"status": "unavailable", "database": "unreachable", ...}` when PostgreSQL cannot be reached.
+
+  Langfuse is optional: its status is reported but never makes the service unhealthy.
+}

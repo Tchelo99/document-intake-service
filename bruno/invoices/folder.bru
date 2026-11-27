@@ -1,0 +1,23 @@
+meta {
+  name: Invoices
+  seq: 2
+}
+
+docs {
+  `/api/invoices`: process an invoice text, list stored invoices, read one.
+
+  Response body of `POST /api/invoices` and `GET /api/invoices/{id}`:
+
+  | Field | Content |
+  |---|---|
+  | `id` | UUID of the stored record |
+  | `status` | `accepted`, `rejected` or `failed` |
+  | `rejection_reasons` | `[{code, field, message}]`; codes `missing_field`, `invoice_date_invalid`, `totals_mismatch` |
+  | `warnings` | `[{code, field, message}]`, not part of acceptance; codes `line_arithmetic`, `tax_missing`, `precision_lost` |
+  | `invoice` | `supplier_name`, `invoice_number`, `invoice_date`, `invoice_date_raw`, `currency`, `currency_raw`, `total`, `tax_amount`, `line_items[{description, quantity, unit_price, amount}]` |
+  | `checks` | `[{rule, passed}]`, one per validation rule |
+  | `meta` | `source`, `source_name`, `created_at`, `model`, `prompt_version`, `attempts`, `tokens`, `cost_usd`, `latency_ms`, `trace_id`, `trace_url` |
+  | `error` | set only when `status` is `failed` |
+
+  For a rejected invoice the fields hold the values as written on the invoice.
+}

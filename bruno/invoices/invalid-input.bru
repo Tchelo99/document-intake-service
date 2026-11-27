@@ -1,0 +1,30 @@
+meta {
+  name: Invalid input - empty text
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/invoices
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "text": ""
+  }
+}
+
+tests {
+  test("returns 422 invalid_input", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody().error.code).to.equal("invalid_input");
+  });
+}
+
+docs {
+  Bad input is an HTTP error, not a business result: `422` with `{"error": {"code": "invalid_input", ...}}`. Nothing is stored and the LLM is not called.
+
+  The same `422` is returned for whitespace-only text, text over the maximum length, a missing `text` field or an unknown field.
+}

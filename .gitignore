@@ -25,6 +25,7 @@ htmlcov/
 # outputs
 reports/
 *.log
+bruno/bruno-report*.json
 
 # confidential brief (kept locally, not published)
 *.pdf

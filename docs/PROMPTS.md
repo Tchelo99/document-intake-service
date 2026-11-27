@@ -196,3 +196,35 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
    ```
 
    Recorded as PRD D-014.
+
+## Session 5: API collection
+
+1. ```
+   add bruno folder in the repo for api documentary
+   ```
+
+   The agent adds a Bruno collection in `bruno/` (every endpoint with docs and tests, accepted and rejected samples) and links it from the README.
+
+2. `run the bruno collection against the VM` (through the SSH tunnel: 9/9 requests, 13/13 tests), then:
+
+   ```
+   make health run first in the collection
+   ```
+
+   The Bruno CLI runs subfolders before root requests, so `health.bru` moves into a `health/` folder with `seq: 1`.
+
+3. `run the collection against the VM again` (health first, 9/9 requests, 13/13 tests), then:
+
+   ```
+   add the bruno run to the README
+   ```
+
+4. ```
+   add a make target for the bruno run
+   ```
+
+5. `run make bruno against the VM` (health first, 9/9 requests, 13/13 tests, exit 0), then:
+
+   ```
+   commit and push
+   ```

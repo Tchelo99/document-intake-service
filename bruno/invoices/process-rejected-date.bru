@@ -1,0 +1,38 @@
+meta {
+  name: Process rejected invoice - invalid date
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/invoices
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "text": "Sample IT Parts Trading\nTAX INVOICE\n\nInvoice No: SIP-2026-309\nInvoice Date: 31/02/2026\nBill To: Demo Client Ltd\nCurrency: USD\n\nDescription                                  Qty    Unit Price        Amount\n----------------------------------------------------------------------------\nUSB-C dock                                    10         84.90        849.00\n27-inch monitor                                5        219.00      1,095.00\n----------------------------------------------------------------------------\n                                                      Subtotal      1,944.00\n                                                        VAT 5%         97.20\n                                                     TOTAL DUE      2,041.20\n\nPayment terms: 30 days.\n",
+    "source_name": "invoice_07.txt"
+  }
+}
+
+tests {
+  test("is rejected for an invalid date", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("rejected");
+    const codes = res.getBody().rejection_reasons.map((reason) => reason.code);
+    expect(codes).to.include("invoice_date_invalid");
+  });
+
+  test("returns a null date and the raw date as written", function () {
+    expect(res.getBody().invoice.invoice_date).to.equal(null);
+    expect(res.getBody().invoice.invoice_date_raw).to.equal("31/02/2026");
+  });
+}
+
+docs {
+  Sample `invoice_07.txt`: `31/02/2026` is not a real date. The LLM returns the date as written (`invoice_date_raw`); the code parses it (day first), gets `null` and rejects with `invoice_date_invalid`.
+
+  Calls the LLM (paid).
+}
