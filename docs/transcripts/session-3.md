@@ -2988,3 +2988,209 @@ Writing Phase 8 step 3: pulling all prompts from the 4 session transcripts (setu
 - `Bash` Add command fallback, rerun export, rescan
 
 </details>
+
+**Agent:**
+
+Transcripts export clean (no host, key path or keys found). Now rewriting `docs/PROMPTS.md` with prompts from all 4 sessions.
+
+<details><summary>Tools</summary>
+
+- `Bash` Show full text of long early prompts
+- `Write` U:\document-intake-service\docs\PROMPTS.md
+- `Bash` Check what each short answer replied to
+- `Bash` Read context of two answers
+- `Edit` U:\document-intake-service\docs\PROMPTS.md
+- `Edit` U:\document-intake-service\docs\PROMPTS.md
+- `Edit` U:\document-intake-service\docs\PROMPTS.md
+- `Edit` U:\document-intake-service\docs\PROMPTS.md
+- `Bash` Copy transcripts into docs and run make check
+
+</details>
+
+**Agent:**
+
+Checks run; confirming result and committing.
+
+<details><summary>Tools</summary>
+
+- `Bash` Rerun make check and show summary lines
+- `Bash` Scan for VM address, commit prompts and transcripts
+
+</details>
+
+**Agent:**
+
+Step 3 committed (`7099000`). Spotted in `make check` output: some unit test makes a real Langfuse client try to reach `langfuse.test`, against the no-network rule. Checking.
+
+<details><summary>Tools</summary>
+
+- `Grep` langfuse\.test
+- `Read` U:\document-intake-service\tests\unit\test_langfuse_run.py
+- `Grep` Langfuse\(|def __init__|probe|tracing_enabled|def client
+- `Grep` Tracer\(
+- `Read` U:\document-intake-service\tests\unit\test_tracing.py
+- `Read` U:\document-intake-service\tests\integration\test_eval_langfuse.py
+- `Bash` Use loopback closed port in Langfuse tests, rerun checks
+- `Bash` Count exporter warnings and outline NOTE.md
+- `Read` U:\document-intake-service\docs\NOTE.md
+- `Edit` U:\document-intake-service\docs\NOTE.md
+- `Edit` U:\document-intake-service\docs\NOTE.md
+- `Edit` U:\document-intake-service\docs\NOTE.md
+- `Edit` U:\document-intake-service\docs\NOTE.md
+- `Bash` Rerun checks and commit the test network fix
+- `Bash` Push dev and comment on PR 2
+- `ScheduleWakeup` Next tick deploys dev HEAD to the VM for the Phase 8 checks, then asks before the final live make eval (step 4).
+- `mcp__ccd_turn__wrap_up`
+
+</details>
+
+**Agent:**
+
+Phase 8 step 3 is done. Both commits are pushed and noted on [PR #2](https://github.com/Tchelo99/document-intake-service/pull/2#issuecomment-7221014894), and `make check` passes (279 unit tests).
+
+- **Prompts** (`7099000`): [docs/PROMPTS.md](docs/PROMPTS.md) now lists every prompt in order, from all four sessions:
+  1. reading the brief and setting up the repo;
+  2. writing the PRD;
+  3. the build loop;
+  4. setting up the VM clone and the first deploy.
+
+  Your own wording is kept as typed. Short button answers sit next to the question they answered.
+- **Transcripts:** [docs/transcripts/](docs/transcripts/) holds one Markdown file per session with your prompts, my replies and the tools called. Tool outputs and my internal reasoning are left out. The VM host, SSH command, key path and any keys are redacted; a search of the files and of `git grep` finds none of them. This session is still running, so I'll export its file again at the final checkpoint.
+- **Test bug** (`03d2fa5`): `make check` was sending DNS lookups for a made-up Langfuse host (`langfuse.test`), which breaks the rule that unit tests stay off the network. The Langfuse SDK keeps one client per public key, so a test client built with that host was reused by the tracing tests. All test clients now point at a closed local port. I added this to the errors log in `docs/NOTE.md` and updated the summary there (13 entries now).
+
+The next tick, in about a minute, deploys the latest `dev` to the VM and runs the checks there. Then it asks you before the final live `make eval` (step 4), since that is a paid run.
+
+## User (14:39)
+
+> /loop Follow docs/LOOP_PROMPT.md and do the next step.
+
+<details><summary>Tools</summary>
+
+- `mcp__ccd_turn__update_plan`
+- `Bash` Read deploy skill and check local state
+
+</details>
+
+**Agent:**
+
+Deploying `03d2fa5` (fix(observability): keep the Langfuse test clients off the network) under the phase-check standing approval.
+
+<details><summary>Tools</summary>
+
+- `Write` C:\Users\user\AppData\Local\Temp\claude\774b3458053d24d1\33d3082b-02ce-464c-9d43-603281f27442\scratchpad\deploy_p8.sh
+- `Bash` Deploy 03d2fa5 to the VM and verify health
+
+</details>
+
+**Agent:**
+
+SSH timed out (seen before this session). Retrying.
+
+<details><summary>Tools</summary>
+
+- `Bash` Retry deploy of 03d2fa5 to the VM
+
+</details>
+
+**Agent:**
+
+Deployed and healthy (DB and Langfuse ok, no errors in logs). Running `make test` and `make eval-replay` on the VM.
+
+<details><summary>Tools</summary>
+
+- `Bash` Run integration tests and replay eval on the VM
+
+</details>
+
+**Agent:**
+
+VM checks pass: 302 tests, replay eval 10/10, 0 false accepts. Step 4 needs paid live eval — asking.
+
+<details><summary>Tools</summary>
+
+- `AskUserQuestion` Phase 8 step 4: run the final live make eval on the VM against 03d2fa5? It makes 10 DeepSeek calls (about $0.003) and records a Langfuse dataset run; the numbers go into README.md and docs/NOTE.md.
+- `mcp__ccd_turn__update_plan`
+- `Bash` Run the final live eval on the VM
+
+</details>
+
+**Agent:**
+
+SSH timeout before the command started (no call made). Retrying.
+
+<details><summary>Tools</summary>
+
+- `Bash` Retry the final live eval on the VM
+
+</details>
+
+**Agent:**
+
+Final live eval: 10/10 every field, 0 false accepts, 3/3 causes, 0.000257 USD/doc, p50 1026 ms. Updating README and NOTE.
+
+<details><summary>Tools</summary>
+
+- `Read` U:\document-intake-service\docs\NOTE.md
+- `Bash` Write final eval numbers to NOTE and README
+- `Edit` U:\document-intake-service\docs\PROMPTS.md
+- `Bash` Commit final eval docs and push dev
+- `ScheduleWakeup` Next tick runs the Phase 8 done-when checks (fresh clone, secrets, git ls-files), re-exports this transcript, then the final checkpoint and stop.
+- `mcp__ccd_turn__wrap_up`
+
+</details>
+
+**Agent:**
+
+Phase 8 step 4 is done: the final live eval scored 10/10 on every field, with no false accepts. The numbers are in the README and `docs/NOTE.md`, committed as `6aab059` and pushed.
+
+**Deploy:** `03d2fa5` is live on the VM and healthy, with the database and Langfuse both reachable. On the VM, `make test` passed all 302 tests and `make eval-replay` scored 10/10. The fake-host lookups from the test fix are gone from the test log.
+
+**Final live eval `deepseek-flash-v1-03d2fa5`** (it is recorded as a dataset run in Langfuse):
+
+| Metric | Result |
+|---|---|
+| Each of the 8 scored fields | 10/10 |
+| Document exact match | 10/10 |
+| False accepts / false rejects | 0 / 0 |
+| Rejection cause (invoices 04, 07, 09) | 3/3 |
+| Cost per document | 0.000257 USD (total 0.002567) |
+| Latency p50 / max | 1026 / 1265 ms |
+| Schema failures, retries, extraction failures | 0 |
+
+These numbers match the Phase 5 baseline almost exactly. Nothing that affects extraction, normalisation or validation changed since then. Your "Run it now" answer is added to `docs/PROMPTS.md`.
+
+The next tick, in about two minutes, runs the last checks. On a fresh clone it runs `make check`; `make up` and `make eval` on a fresh clone have only been shown by the VM deploy, which checks out and builds from a clone. It also confirms the VM address isn't in the repo and that `git ls-files` has no `.env`, PDF or `CLAUDE.local.md`. Then it exports this session's transcript again, updates PR #2 and stops the loop.
+
+## User (15:57)
+
+> /loop Follow docs/LOOP_PROMPT.md and do the next step.
+
+<details><summary>Tools</summary>
+
+- `mcp__ccd_turn__update_plan`
+- `Bash` Fresh clone: scan secrets and run make check
+
+</details>
+
+**Agent:**
+
+Clone timed out (GitHub flaky, seen before); later commands ran in the working repo, so cleaning a stray backup file and retrying.
+
+<details><summary>Tools</summary>
+
+- `Bash` Retry fresh clone, scans and make check
+- `Bash` Remove stray backup and log from failed clone run
+- `Bash` Check for the two stray files
+- `Bash` Fresh clone to scratchpad, scan, make check
+
+</details>
+
+**Agent:**
+
+Fresh clone: `make check` green, no secrets or VM address, no `.env`/PDF/`CLAUDE.local.md` tracked. Re-exporting transcripts.
+
+<details><summary>Tools</summary>
+
+- `Bash` Re-export transcripts into docs and scan
+
+</details>
