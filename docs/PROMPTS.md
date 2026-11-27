@@ -77,3 +77,17 @@ Asked before the paid `make eval` on the VM (10 DeepSeek calls, about $0.003):
 ```
 Run it now
 ```
+
+## 8. Phase 7 UI (2026-11-27)
+
+Asked how the UI should get its CSS, since Tailwind v4's CDN build is a browser script its docs call not for production:
+
+```
+Standalone CLI
+```
+
+Recorded as PRD D-016. Then, before the paid browser check:
+
+```
+Run it now
+```

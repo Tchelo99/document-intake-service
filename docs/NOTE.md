@@ -57,3 +57,11 @@ Checks: `make eval-replay` prints the same table (latency then is pipeline time 
 - One `POST /api/invoices` (invoice_04, recorded LLM answers so no API cost) returned 200, `rejected`, a `trace_id` and a `trace_url`. Read back through the observations API: trace `invoice-intake` with `intake`, `extract`, generation `extract.call_1` (model `deepseek-flash`, version `v1`, input 1118 tokens of which 768 cache hit, output 135, cost 0.000272 USD), `normalise`, `validate`, `persist`; tags `source:api`, `status:rejected`; metadata `invoice_id`, `git_sha`, `prompt_version`, `source`.
 - With `LANGFUSE_HOST` on a closed port the same POST returned 200 with the same result; the SDK logged the failed span export. The response still carries a `trace_url`, which then points to a trace that was never stored; the health endpoint shows Langfuse unreachable in that case.
 - The trace endpoint itself (`GET /api/public/traces/{id}`) is unavailable in the server's `events_only` mode; the observations endpoint works with `fields=core,basic,usage,...`.
+
+## Phase 7 UI on the VM (2026-11-27)
+
+- `f3ccba5` deployed; `make test` 302 passed. Tailwind 4.3.5 compiled in the image (16 KB `app.css`); HTMX 2.0.11 is the only script.
+- Process, keyboard only (Tab to the sample list, arrow keys to invoice_04, Tab, Enter): one live DeepSeek call, result "Rejected" with the failed check "Line items plus tax equal the total" and its message (difference -100.00), cost 0.000247 USD, latency 931 ms, trace and record links. An empty submit shows "Invoice text is empty." beside the textarea.
+- History: the status filter and "Show eval records" reload the table and push the query string; a row opens the stored record with a back link that keeps the filter.
+- Evaluation: shows the live baseline `deepseek-flash-v1-88c710b` with 8 bars at 10/10, counters and the Langfuse run link.
+- Console: clean in a fresh tab across the three pages, after two fixes found in the browser (select inheriting the form's HTMX settings; the select disabled during its own request, then abort errors from rapid arrow keys, now a 250 ms debounce).
