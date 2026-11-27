@@ -1,6 +1,6 @@
 import pytest
 
-from app.intake.text import BOM, InvalidInput, clean_text
+from app.intake.text import BOM, InvalidInput, clean_text, text_sha256
 
 
 def test_leading_bom_is_removed() -> None:
@@ -30,3 +30,9 @@ def test_too_long_is_invalid() -> None:
 
 def test_limit_is_inclusive() -> None:
     assert clean_text("x" * 10, 10) == "x" * 10
+
+
+def test_text_sha256_is_hex_of_utf8() -> None:
+    assert text_sha256("abc") == (
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    )

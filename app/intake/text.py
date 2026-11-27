@@ -1,3 +1,5 @@
+import hashlib
+
 BOM = "\N{BYTE ORDER MARK}"
 
 
@@ -13,3 +15,7 @@ def clean_text(text: str, max_chars: int) -> str:
     if len(text) > max_chars:
         raise InvalidInput(f"Invoice text is longer than {max_chars} characters.")
     return text
+
+
+def text_sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()

@@ -1,4 +1,3 @@
-import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
@@ -7,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.domain.models import TokenUsage
 from app.extraction.client import ChatMessage, LLMCall, LLMClientError
+from app.intake.text import text_sha256
 
 LLM_RESPONSES_DIR = Path("tests/fixtures/llm_responses")
 
@@ -48,10 +48,6 @@ class RecordedResponse(BaseModel):
     prompt_version: str
     recorded_at: datetime
     calls: list[RecordedCall]
-
-
-def text_sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 class ReplayClient:

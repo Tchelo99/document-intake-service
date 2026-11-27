@@ -8,8 +8,8 @@ from app.eval.samples import load_samples
 from app.extraction.client import LLMClientError
 from app.extraction.extract import parse_raw_extraction
 from app.extraction.prompt import build_messages, build_repair_messages
-from app.extraction.replay import RecordedCall, RecordedResponse, ReplayClient, text_sha256
-from app.intake.text import clean_text
+from app.extraction.replay import RecordedCall, RecordedResponse, ReplayClient
+from app.intake.text import clean_text, text_sha256
 
 INVOICE = "INVOICE\nTotal: 10.00\n"
 
@@ -62,12 +62,6 @@ def test_third_call_has_no_recording(fixtures_dir: Path) -> None:
 
     with pytest.raises(LLMClientError, match="no recorded response"):
         ReplayClient(fixtures_dir).complete(messages)
-
-
-def test_text_sha256_is_hex_of_utf8() -> None:
-    assert text_sha256("abc") == (
-        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-    )
 
 
 ROOT = Path(__file__).resolve().parents[2]
