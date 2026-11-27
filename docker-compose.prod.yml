@@ -7,3 +7,10 @@ services:
     build:
       args:
         INSTALL_DEV: "false"
+    # Public bare-IP exposure for the practical test (PRD D-017). The service
+    # is reachable on the VM's public IP without an SSH tunnel; the bearer
+    # token (API_BEARER_TOKEN) is required for every endpoint that calls the
+    # LLM (/api/invoices and /ui/process). To revert to the private default,
+    # replace the bind below with "127.0.0.1:${API_HOST_PORT:-8090}:8000".
+    ports: !override
+      - "${API_HOST_PORT:-8090}:8000"

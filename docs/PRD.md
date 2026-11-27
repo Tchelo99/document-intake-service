@@ -388,7 +388,9 @@ One function, `process_invoice(text, source, source_name) -> ProcessedInvoice` i
 
 ### 4.2 API
 
-All routes are served by the `api` container on port 8000 (host `127.0.0.1:${API_HOST_PORT:-8090}`). Content type `application/json; charset=utf-8`. Money is serialised as **decimal strings with 2 places** (`"1842.30"`) so no client parses it as a float; quantity is a decimal string as written (`"12"`, `"18450"`).
+All routes are served by the `api` container on port 8000. Base compose binds to `127.0.0.1:${API_HOST_PORT:-8090}` for local development; `docker-compose.prod.yml` overrides the bind to `0.0.0.0:${API_HOST_PORT:-8090}` on the VM so reviewers can call the API without the SSH tunnel (D-017). Content type `application/json; charset=utf-8`. Money is serialised as **decimal strings with 2 places** (`"1842.30"`) so no client parses it as a float; quantity is a decimal string as written (`"12"`, `"18450"`).
+
+**Authentication (D-017).** When `API_BEARER_TOKEN` is set, every request to `/api/*` and `POST /ui/process` carries `Authorization: Bearer <token>`; missing or wrong token returns `401 unauthorized` with `WWW-Authenticate: Bearer` and the standard error body. `GET /health`, the UI GET pages and `/static/*` stay open. An empty token disables the check (local dev, tests).
 
 | Method | Path | Purpose | Success |
 |---|---|---|---|
@@ -764,6 +766,7 @@ Summary of the decisions; the full records (context, decision, consequences) are
 | D-014 | Tests run in a `test` compose service built with dev dependencies, against `<POSTGRES_DB>_test` |
 | D-015 | Langfuse SDK v4 experiment API for the eval (facts checked in the SDK 4.18.0 source and docs), dataset item ids prefixed with the dataset name |
 | D-016 | UI assets: HTMX 2.0.11 from jsDelivr with SRI; Tailwind 4.3.5 compiled at image build time by the standalone CLI, served as one static CSS file |
+| D-017 | Practical-test public exposure: port 8090 bound to `0.0.0.0` on the VM, protected by a static bearer token (`API_BEARER_TOKEN`) on every endpoint except `GET /health` |
 
 ### 4.10 Build Contract
 
@@ -2050,6 +2053,21 @@ One record per decision: context, decision, consequences. New records are append
   - HTMX 2.0.11 (latest 2.x on npm) from `https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js` with the integrity hash published on htmx.org.
   - Tailwind CSS 4.3.5 (released 2026-11-06) through the official standalone CLI, which needs no Node.js: a `css` stage in the Dockerfile downloads `tailwindcss-linux-x64` from the GitHub release with `ADD --checksum=sha256:e47695ce...84d6cc` (from the release's `sha256sums.txt`), compiles `app/web/styles/input.css` against the templates, and the runtime image gets only `app/web/static/app.css`.
 - **Consequences**: The only script in the pages is HTMX. The CSS exists only in the image (it is git-ignored), so locally the pages render unstyled and the tests do not depend on it. Changing a Tailwind class needs an image rebuild, which every deploy already does. The VM is x86_64; another architecture needs the matching binary and checksum.
+
+### D-017 — Practical-test public exposure with a static bearer token
+
+- **Status**: Accepted, 2026-11-28 (user decision during the practical test)
+- **Context**: The brief asks reviewers to call the API from their own machine. The default SSH-tunnel access needs the VM private key, which is not shared. A short-lived public URL with simple auth lowers the barrier for the review without owning a domain or the shared VM's reverse proxy.
+- **Decision**:
+  - Bind the API port on the VM to `0.0.0.0:${API_HOST_PORT:-8090}` in `docker-compose.prod.yml`; Postgres stays private to the compose network.
+  - Protect every endpoint that touches the LLM or stored invoices with a static bearer token: `/api/*` (POST + GET) and `/ui/process` (the UI form). `GET /health`, the UI GET pages (`/`, `/history`, `/evaluation`, `/ui/samples`) and `/static/*` stay open.
+  - Token lives only in the VM `.env` (`API_BEARER_TOKEN`, 32 random bytes from `openssl rand -hex 32`); never committed. Local dev keeps the var empty, which disables the check and leaves existing unit and integration tests unchanged. Comparison is constant-time (`hmac.compare_digest`). `401` returns the standard error body plus `WWW-Authenticate: Bearer`.
+  - Shared with reviewers through the maintainer out-of-band (not in the repo).
+- **Consequences**:
+  - The DeepSeek key is covered by the token, but a token leak lets anyone burn credit — rotate by editing the VM `.env` and `docker compose … up -d api`.
+  - No HTTPS and no rate limit: the token traverses the network in clear text and someone with it can exhaust the DeepSeek quota. Acceptable for the test window; not for production.
+  - UI browsing works publicly but submitting the Process form does not (the form has no way to supply the header); testers use Bruno or `curl`. The review-call demo uses the SSH tunnel.
+  - Rolling back is one-line: replace `0.0.0.0` with `127.0.0.1` in `docker-compose.prod.yml` and redeploy.
 
 ## Appendix D — Open Questions for Cognivra
 

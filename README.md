@@ -30,31 +30,35 @@ Langfuse is optional: with `LANGFUSE_HOST` empty or unreachable the service and 
 
 **UI** at `http://localhost:8090`: *Process* (paste text or load a sample, see the result beside the original), *History* (filter by status, open any stored record), *Evaluation* (the latest eval run).
 
+**Public test deployment** at `http://157.173.113.252:8090` (shared VM). Every endpoint but `GET /health` needs `Authorization: Bearer <token>`; ask the maintainer for the token (never committed). The UI pages are reachable on the public URL, but the Process form posts to `/ui/process`, which also requires the token, so use Bruno or `curl` to exercise the API.
+
 **API**:
 
 ```bash
-curl -s -X POST http://localhost:8090/api/invoices \
+curl -s -X POST http://157.173.113.252:8090/api/invoices \
+  -H "Authorization: Bearer $DIS_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"text": "Sample Print Works\nINVOICE PW-00731\n...", "source_name": "invoice_04.txt"}'
 ```
 
 | Request | Response |
 |---|---|
-| `POST /api/invoices` `{"text", "source_name"?}` | `200` with `status` `accepted` or `rejected` (plus `rejection_reasons`), the fields, the validation checks, cost, latency and trace link; `422` for empty or too-long text; `502` when no valid extraction could be made (`extraction_failed`, `llm_unavailable`), stored as `failed` |
+| `POST /api/invoices` `{"text", "source_name"?}` | `200` with `status` `accepted` or `rejected` (plus `rejection_reasons`), the fields, the validation checks, cost, latency and trace link; `401` for missing or invalid bearer token; `422` for empty or too-long text; `502` when no valid extraction could be made (`extraction_failed`, `llm_unavailable`), stored as `failed` |
 | `GET /api/invoices?status=&source=&limit=&offset=` | stored records, newest first |
 | `GET /api/invoices/{id}` | one stored record, same body as the POST |
 | `GET /health` | database and Langfuse reachability |
 
 Money is returned as strings with 2 decimals (`"4539.00"`), never as floats. A rejected invoice is a business result (HTTP 200), not an error.
 
-**Bruno collection** in [`bruno/`](bruno/): every endpoint with documentation and tests, including one accepted and three rejected samples (04 totals, 07 date, 09 number), invalid input and an unknown id. Open the folder in [Bruno](https://www.usebruno.com/) and pick the `local` environment (`http://localhost:8090`), or run it with the [Bruno CLI](https://docs.usebruno.com/bru-cli/overview) (`npm install -g @usebruno/cli`):
+**Bruno collection** in [`bruno/`](bruno/): every endpoint with documentation and tests, including one accepted and three rejected samples (04 totals, 07 date, 09 number), invalid input and an unknown id. Open the folder in [Bruno](https://www.usebruno.com/) and pick the `local` or `vm` environment, or run it with the [Bruno CLI](https://docs.usebruno.com/bru-cli/overview) (`npm install -g @usebruno/cli`). The bearer token is a Bruno **secret variable** (`apiToken`) — set it on the environment (gear icon in Bruno) or pass it on the CLI, never commit it:
 
 ```bash
-make bruno                                               # whole collection, health first
-cd bruno && bru run --env local -r --reporter-json bruno-report.json   # same, with a JSON report
+make bruno                                                                   # local, whole collection
+cd bruno && bru run --env vm --env-var apiToken=$DIS_TOKEN -r                # against the public VM
+cd bruno && bru run --env vm --env-var apiToken=$DIS_TOKEN -r --reporter-json bruno-report.json
 ```
 
-Against the VM, open the SSH tunnel to port 8090 first. The four `POST` samples call the LLM; the other requests cost nothing.
+The four `POST` samples call the LLM; the other requests cost nothing.
 
 Last run against the VM (release `03d2fa5`, 2026-11-27):
 
@@ -113,4 +117,4 @@ text ─▶ intake ─▶ extract (LLM) ─▶ normalise ─▶ validate ─▶ 
 
 ## Deployment
 
-The service runs with Docker Compose on a shared VM, from a git clone that checks out one pushed commit, with ports bound to `127.0.0.1` and reached through an SSH tunnel. The rules are in `.claude/rules/deployment.md` and the procedure in the `deploy` skill; connection details are kept out of the repository.
+The service runs with Docker Compose on a shared VM, from a git clone that checks out one pushed commit. The public port 8090 is bound to `0.0.0.0` and protected by a static bearer token (`API_BEARER_TOKEN`) that lives only in the VM `.env`. The rules are in `.claude/rules/deployment.md` and the procedure in the `deploy` skill; connection details are kept out of the repository.

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     prompt_version: str = "v1"
     max_invoice_chars: int = 20000
 
+    api_bearer_token: SecretStr = SecretStr("")
+
     langfuse_host: str = ""
     langfuse_public_key: str = ""
     langfuse_secret_key: SecretStr = SecretStr("")

@@ -6,7 +6,7 @@ The service is deployed with Docker Compose on our own VM. The VM is **shared**:
 
 - Never put the host address, SSH command, key path or any secret in a committed file, commit message, log line or doc.
 - Never touch anything outside our compose project. Always pass `-p document-intake`. No `docker system prune`, `docker volume prune`, `docker network prune`, `docker rm`/`stop`/`restart` on containers we did not create, and no changes to other projects' compose files, networks or volumes.
-- Never publish a port on `0.0.0.0`. Docker bypasses the VM firewall (ufw), so a `0.0.0.0` port is open to the internet. Bind to `127.0.0.1` only.
+- Never publish a port on `0.0.0.0` **unless the service behind it enforces its own authentication** and the user approved the exposure in writing (PRD D-017 is the current approval, for port 8090 protected by `API_BEARER_TOKEN`). Docker bypasses the VM firewall (ufw), so a `0.0.0.0` port is open to the internet.
 - Never publish the Postgres port. The database is reachable only inside the compose network.
 - Never copy the local `.env` to the VM. The VM keeps its own `.env` (see layout below), created once by the user.
 - Never deploy uncommitted work. A deploy ships exactly one git commit, pushed to GitHub, checked out detached in the clone on the VM.
@@ -26,7 +26,7 @@ The service runs on the VM, not on local Docker (user decision, 2026-11-27; PRD 
 - run that phase's container checks there: `ps` health, `curl http://127.0.0.1:8090/health`, `make test` (integration tests, `run --rm --build test`) and `make eval-replay` (no LLM cost), always with `-p document-intake` from the clone (`repo/`).
 
 Still asked every time: a live `make eval` on the VM, public exposure, anything outside `/opt/document-intake-service`. Every rule under "Never" still holds.
-- Exposing the service publicly (through the VM's existing reverse proxy, with a domain and authentication). Default access is an SSH tunnel.
+- Exposing the service through the VM's existing reverse proxy (a domain, HTTPS, extra auth layer). The current test exposure is **bare IP with bearer token** on port 8090; a proxy-based exposure needs a new user decision.
 - Any change to the VM outside `/opt/document-intake-service`.
 
 ## Layout on the VM
@@ -46,7 +46,7 @@ The clone uses `core.sshCommand` pointing at `shared/deploy_key` and `shared/kno
 ## Compose on the VM
 
 - Run from `/opt/document-intake-service/repo` with an absolute env path: `docker compose -p document-intake --env-file /opt/document-intake-service/shared/.env -f docker-compose.yml -f docker-compose.prod.yml ...`
-- `docker-compose.prod.yml` (committed) sets: `restart: unless-stopped`, API port `127.0.0.1:${API_HOST_PORT:-8090}:8000`, no Postgres port, no source mounts, healthchecks on `api` and `db`, and `extra_hosts: ["host.docker.internal:host-gateway"]` so the API can reach Langfuse through the host.
+- `docker-compose.prod.yml` (committed) sets: `restart: unless-stopped`, `INSTALL_DEV=false`, and overrides the API port to `${API_HOST_PORT:-8090}:8000` (bound to `0.0.0.0` so the service is reachable on the VM's public IP). Base compose already binds Postgres only inside the network and adds `extra_hosts: ["host.docker.internal:host-gateway"]` on `api` so it can reach Langfuse through the host. Public reachability is only acceptable while `API_BEARER_TOKEN` is set in the VM `.env` (PRD D-017); redeploying with it empty leaves the LLM open to anyone and is forbidden.
 - Host port 8000 is already used by another service on the VM; ours defaults to **8090**. Check the port inventory in `CLAUDE.local.md` before changing it.
 - The database volume is `document-intake_pgdata`; it survives redeploys and rollbacks.
 
@@ -56,4 +56,6 @@ Langfuse v4 already runs on the VM in another compose project. Reach it from our
 
 ## Access
 
-Default: SSH tunnel from the user's machine (command in `CLAUDE.local.md`), then open `http://localhost:8090`.
+Public: `http://<VM public IP>:8090` from anywhere, with `Authorization: Bearer <API_BEARER_TOKEN>` on every endpoint except `/health` (PRD D-017). The token lives only in the VM `.env` and is never committed. Rotate it by writing a new value to the VM `.env` and running `/deploy` (or `docker compose -p document-intake ... up -d api`).
+
+Tunnel: still works for local-only access and for browsing the UI (which has no token-aware form of its own). Command in `CLAUDE.local.md`, then open `http://localhost:8090`.

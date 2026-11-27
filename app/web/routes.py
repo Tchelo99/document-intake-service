@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
+from app.api.auth import require_bearer
 from app.config import Settings, get_settings
 from app.dependencies import get_pipeline_deps, get_session
 from app.domain.models import InvoiceStatus, Issue, ProcessedInvoice, Source
@@ -122,7 +123,7 @@ def sample_text(request: Request, sample: str = "") -> HTMLResponse:
     )
 
 
-@router.post("/ui/process", response_class=HTMLResponse)
+@router.post("/ui/process", response_class=HTMLResponse, dependencies=[Depends(require_bearer)])
 def process_form(
     request: Request,
     deps: Annotated[PipelineDeps, Depends(get_pipeline_deps)],
