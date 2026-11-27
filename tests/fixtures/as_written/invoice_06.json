@@ -1,0 +1,14 @@
+{
+  "supplier_name": "Demo Catering House",
+  "invoice_number": "DC-5521",
+  "date_raw": "2026-11-09",
+  "currency_raw": "SR",
+  "total": "2386.25",
+  "tax_amount": "311.25",
+  "line_items": [
+    {"description": "Lunch box, standard", "quantity": "40", "unit_price": "32.00", "amount": "1280.00"},
+    {"description": "Coffee service, half day", "quantity": "2", "unit_price": "275.00", "amount": "550.00"},
+    {"description": "Bottled water, carton", "quantity": "10", "unit_price": "18.50", "amount": "185.00"},
+    {"description": "Delivery", "quantity": "1", "unit_price": "60.00", "amount": "60.00"}
+  ]
+}

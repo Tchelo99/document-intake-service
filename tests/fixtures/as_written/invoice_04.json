@@ -1,0 +1,12 @@
+{
+  "supplier_name": "Sample Print Works",
+  "invoice_number": "PW-00731",
+  "date_raw": "2026-10-21",
+  "currency_raw": "SAR",
+  "total": "4539.00",
+  "tax_amount": "579.00",
+  "line_items": [
+    {"description": "Brochure printing, 1,000 copies", "quantity": "2", "unit_price": "1450.00", "amount": "2900.00"},
+    {"description": "Roll-up banner", "quantity": "3", "unit_price": "320.00", "amount": "960.00"}
+  ]
+}

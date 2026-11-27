@@ -1,0 +1,118 @@
+{% set p = result.processed %}
+{% set inv = p.invoice %}
+<article aria-labelledby="result-heading"
+         class="grid gap-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+  <header class="flex flex-wrap items-center gap-3">
+    <h2 id="result-heading" class="text-xl font-semibold tracking-tight">Result</h2>
+    {% if result.status == "accepted" %}
+      <span class="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-800 dark:bg-green-950 dark:text-green-200">Accepted</span>
+    {% elif result.status == "rejected" %}
+      <span class="rounded-full bg-red-100 px-3 py-1 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-200">Rejected</span>
+    {% else %}
+      <span class="rounded-full bg-zinc-200 px-3 py-1 text-sm font-semibold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">Failed</span>
+    {% endif %}
+    {% if p.source_name %}<span class="text-sm text-zinc-500 dark:text-zinc-400">{{ p.source_name }}</span>{% endif %}
+  </header>
+
+  {% if result.status == "failed" %}
+  <section aria-labelledby="failure-heading" class="rounded-md border border-zinc-300 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-950">
+    <h3 id="failure-heading" class="font-medium">{{ p.error_message }}</h3>
+    <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+      Code <code>{{ p.error_code }}</code>{% for key, value in (p.error_details or {}).items() %} · {{ key }}: {{ value }}{% endfor %}
+    </p>
+    <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">The record was stored with status failed.</p>
+  </section>
+  {% else %}
+  <section aria-labelledby="checks-heading">
+    <h3 id="checks-heading" class="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Validation</h3>
+    <ul class="mt-2 grid gap-2">
+      {% for check in result.checks %}
+      <li class="rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-800">
+        <div class="flex items-center gap-2">
+          {% if check.passed is true %}
+            <span aria-hidden="true" class="font-bold text-green-700 dark:text-green-400">✓</span><span class="sr-only">Passed:</span>
+          {% elif check.passed is false %}
+            <span aria-hidden="true" class="font-bold text-red-700 dark:text-red-400">✗</span><span class="sr-only">Failed:</span>
+          {% else %}
+            <span aria-hidden="true" class="font-bold text-zinc-400">–</span><span class="sr-only">Skipped:</span>
+          {% endif %}
+          <span class="text-sm">{{ check.label }}</span>
+        </div>
+        {% for reason in check.reasons %}
+        <p class="mt-1 pl-6 text-sm text-red-700 dark:text-red-300">{{ reason.message }}</p>
+        {% endfor %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {% if p.warnings %}
+  <section aria-labelledby="warnings-heading">
+    <h3 id="warnings-heading" class="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Warnings (do not affect acceptance)</h3>
+    <ul class="mt-2 grid gap-1 text-sm text-amber-800 dark:text-amber-300">
+      {% for warning in p.warnings %}<li>{{ warning.message }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% endif %}
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section aria-labelledby="original-heading">
+      <h3 id="original-heading" class="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Original text</h3>
+      <pre class="mt-2 max-h-[32rem] overflow-auto rounded-md bg-zinc-50 p-3 font-mono text-xs leading-relaxed dark:bg-zinc-950">{{ result.text }}</pre>
+    </section>
+    {% if inv %}
+    <section aria-labelledby="fields-heading">
+      <h3 id="fields-heading" class="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Extracted fields</h3>
+      <dl class="mt-2 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt class="text-zinc-500 dark:text-zinc-400">Supplier</dt><dd>{{ inv.supplier_name or "—" }}</dd>
+        <dt class="text-zinc-500 dark:text-zinc-400">Invoice number</dt><dd>{{ inv.invoice_number or "—" }}</dd>
+        <dt class="text-zinc-500 dark:text-zinc-400">Invoice date</dt>
+        <dd>{{ inv.invoice_date.isoformat() if inv.invoice_date else "—" }}{% if inv.invoice_date_raw %} <span class="text-zinc-500 dark:text-zinc-400">(written “{{ inv.invoice_date_raw }}”)</span>{% endif %}</dd>
+        <dt class="text-zinc-500 dark:text-zinc-400">Currency</dt>
+        <dd>{{ inv.currency or "—" }}{% if inv.currency_raw %} <span class="text-zinc-500 dark:text-zinc-400">(written “{{ inv.currency_raw }}”)</span>{% endif %}</dd>
+        <dt class="text-zinc-500 dark:text-zinc-400">Tax</dt><dd class="tabular-nums">{{ inv.tax_amount | money }}</dd>
+        <dt class="text-zinc-500 dark:text-zinc-400">Total</dt><dd class="font-semibold tabular-nums">{{ inv.total | money }}</dd>
+      </dl>
+    </section>
+    {% endif %}
+  </div>
+
+  {% if inv %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <caption class="mb-2 text-left text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Line items</caption>
+      <thead class="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+        <tr>
+          <th scope="col" class="py-2 pr-4 font-medium">Description</th>
+          <th scope="col" class="py-2 pr-4 text-right font-medium">Quantity</th>
+          <th scope="col" class="py-2 pr-4 text-right font-medium">Unit price</th>
+          <th scope="col" class="py-2 text-right font-medium">Amount</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+        {% for line in inv.line_items %}
+        <tr>
+          <td class="py-2 pr-4">{{ line.description }}</td>
+          <td class="py-2 pr-4 text-right tabular-nums">{{ line.quantity | quantity }}</td>
+          <td class="py-2 pr-4 text-right tabular-nums">{{ line.unit_price | money }}</td>
+          <td class="py-2 text-right tabular-nums">{{ line.amount | money }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="py-2 text-zinc-500">No line items.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <footer class="flex flex-wrap gap-x-6 gap-y-1 border-t border-zinc-200 pt-4 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+    <span>Cost {{ p.cost_usd | usd }} USD</span>
+    <span>Latency {{ p.latency_ms }} ms</span>
+    <span>Model {{ p.model }}</span>
+    <span>Prompt {{ p.prompt_version }}</span>
+    {% if result.trace_url %}<a href="{{ result.trace_url }}" target="_blank" rel="noopener" class="text-teal-700 underline dark:text-teal-300">Langfuse trace<span class="sr-only"> (opens in a new tab)</span></a>{% endif %}
+    <a href="/history/{{ p.id }}" class="text-teal-700 underline dark:text-teal-300">Stored record</a>
+  </footer>
+</article>
+<div id="form-error" hx-swap-oob="true" aria-live="polite"></div>

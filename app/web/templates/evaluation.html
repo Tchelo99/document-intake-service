@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Evaluation · Invoice intake{% endblock %}
+{% block content %}
+<section aria-labelledby="evaluation-heading"
+         class="grid gap-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+  <h1 id="evaluation-heading" class="text-2xl font-semibold tracking-tight">Evaluation</h1>
+
+  {% if not run %}
+  <p class="text-sm text-zinc-600 dark:text-zinc-400">No evaluation run yet. Run <code>make eval</code>.</p>
+  {% else %}
+  <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+    <dt class="text-zinc-500 dark:text-zinc-400">Run</dt><dd><code>{{ run.run_name }}</code></dd>
+    <dt class="text-zinc-500 dark:text-zinc-400">Mode</dt><dd>{{ run.mode }}</dd>
+    <dt class="text-zinc-500 dark:text-zinc-400">Date (UTC)</dt><dd>{{ run.started_at.strftime("%Y-%m-%d %H:%M") }}</dd>
+    <dt class="text-zinc-500 dark:text-zinc-400">Model / prompt / git</dt><dd>{{ run.model }} · {{ run.prompt_version }} · {{ run.git_sha }}</dd>
+    <dt class="text-zinc-500 dark:text-zinc-400">Langfuse</dt>
+    <dd>
+      {% if run.langfuse_status == "recorded" and run.langfuse_run_url %}
+      <a href="{{ run.langfuse_run_url }}" target="_blank" rel="noopener" class="text-teal-700 underline dark:text-teal-300">Open the dataset run<span class="sr-only"> (opens in a new tab)</span></a>
+      {% else %}
+      Not recorded in Langfuse (unreachable during the run)
+      {% endif %}
+    </dd>
+  </dl>
+
+  <section aria-labelledby="accuracy-heading">
+    <h2 id="accuracy-heading" class="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Accuracy per field</h2>
+    <ul class="mt-3 grid gap-2">
+      {% for bar in bars %}
+      <li class="grid grid-cols-[9rem_1fr_7rem] items-center gap-3 text-sm">
+        <span>{{ bar.field }}</span>
+        <div role="img" aria-label="{{ bar.field }}: {{ bar.correct }} of {{ bar.total }}"
+             class="h-3 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+          <div class="h-full rounded-full {% if bar.correct * 10 >= bar.total * 9 %}bg-teal-600{% else %}bg-red-600{% endif %}"
+               style="width: {{ bar.percent }}%"></div>
+        </div>
+        <span class="text-right tabular-nums">{{ bar.correct }}/{{ bar.total }} ({{ bar.percent }}%)</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section aria-labelledby="counters-heading">
+    <h2 id="counters-heading" class="sr-only">Decisions, cost and latency</h2>
+    <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      {% set exact = ((run.exact_match_rate or 0) * 100) | round | int %}
+      {% for label, value, alert in [
+        ("Document exact match", exact ~ "%", false),
+        ("False accepts", run.false_accepts, run.false_accepts > 0),
+        ("False rejects", run.false_rejects, false),
+        ("Rejection cause match", run.cause_matches ~ "/" ~ run.cause_total, false),
+        ("Cost per document", (run.cost_mean_usd | usd) ~ " USD", false),
+        ("Cost total", (run.cost_total_usd | usd) ~ " USD", false),
+        ("Latency p50 / max", (run.latency_p50_ms or 0) ~ " / " ~ (run.latency_max_ms or 0) ~ " ms", false),
+        ("Schema failures / retries", run.schema_failures ~ " / " ~ run.repair_retries, false),
+      ] %}
+      <div class="rounded-md border p-3 {% if alert %}border-red-400 bg-red-50 dark:border-red-700 dark:bg-red-950{% else %}border-zinc-200 dark:border-zinc-800{% endif %}">
+        <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ label }}</dt>
+        <dd class="mt-1 text-lg font-semibold tabular-nums {% if alert %}text-red-700 dark:text-red-300{% endif %}">{{ value }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Cost at DeepSeek peak prices, an upper bound.{% if run.mode == "replay" %} Replay latency is pipeline time only, without the LLM call.{% endif %}</p>
+  </section>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <caption class="mb-2 text-left text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Per invoice</caption>
+      <thead class="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+        <tr>
+          <th scope="col" class="py-2 pr-4 font-medium">File</th>
+          <th scope="col" class="py-2 pr-4 font-medium">Expected</th>
+          <th scope="col" class="py-2 pr-4 font-medium">Actual</th>
+          <th scope="col" class="py-2 font-medium">Misses</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+        {% for result in run.results %}
+        <tr>
+          <td class="py-2 pr-4">{{ result.file }}</td>
+          <td class="py-2 pr-4">{{ result.expected.status }}</td>
+          <td class="py-2 pr-4">{{ result.actual.status if result.actual else "—" }}</td>
+          <td class="py-2">
+            {% if result.misses %}
+            <details>
+              <summary class="cursor-pointer text-red-700 dark:text-red-300">{{ result.misses | length }} miss{{ "es" if result.misses | length > 1 }}</summary>
+              <ul class="mt-2 grid gap-1 text-xs">
+                {% for miss in result.misses %}
+                <li><strong>{{ miss.field }}</strong>: expected {{ miss.expected }}, actual {{ miss.actual }} <span class="text-zinc-500">({{ miss.stage }})</span></li>
+                {% endfor %}
+              </ul>
+            </details>
+            {% else %}
+            <span class="text-green-700 dark:text-green-400">none</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

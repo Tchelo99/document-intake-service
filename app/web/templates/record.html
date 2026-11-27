@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Stored invoice · Invoice intake{% endblock %}
+{% block content %}
+<div class="grid gap-4">
+  <p>
+    <a href="/history{% if back_query %}?{{ back_query }}{% endif %}"
+       class="text-sm text-teal-700 underline dark:text-teal-300">← Back to history</a>
+  </p>
+  <p class="text-sm text-zinc-500 dark:text-zinc-400">
+    Stored {{ result.processed.created_at.strftime("%Y-%m-%d %H:%M") }} UTC · source {{ result.processed.source.value }} · id <code>{{ result.processed.id }}</code>
+  </p>
+  {% include "partials/result_panel.html" %}
+</div>
+{% endblock %}

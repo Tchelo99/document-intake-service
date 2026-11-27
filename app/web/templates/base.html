@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Invoice intake{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js"
+          integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
+          crossorigin="anonymous"></script>
+</head>
+<body class="min-h-screen bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100">
+  <a href="#main"
+     class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:rounded focus:bg-teal-700 focus:px-3 focus:py-2 focus:text-white">
+    Skip to content
+  </a>
+  <header class="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+      <p class="text-lg font-semibold tracking-tight">Invoice intake</p>
+      <nav aria-label="Main">
+        <ul class="flex gap-1 text-sm font-medium">
+          {% for key, href, label in [("process", "/", "Process"), ("history", "/history", "History"), ("evaluation", "/evaluation", "Evaluation")] %}
+          <li>
+            <a href="{{ href }}"
+               {% if active == key %}aria-current="page"{% endif %}
+               class="rounded-md px-3 py-2 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-teal-600 dark:hover:bg-zinc-800 {% if active == key %}bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200{% else %}text-zinc-600 dark:text-zinc-300{% endif %}">
+              {{ label }}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="mx-auto max-w-7xl px-6 py-8">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="mx-auto max-w-7xl px-6 pb-8 text-xs text-zinc-500 dark:text-zinc-400">
+    The LLM transcribes; the code decides. Money in the original currency, never converted.
+  </footer>
+</body>
+</html>

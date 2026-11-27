@@ -1,0 +1,11 @@
+{
+  "supplier_name": "Example Training Institute",
+  "invoice_number": "ETI-0064",
+  "date_raw": "12.11.2026",
+  "currency_raw": "€",
+  "total": "4320.00",
+  "tax_amount": "0.00",
+  "line_items": [
+    {"description": "Two-day workshop, per participant", "quantity": "9", "unit_price": "480.00", "amount": "4320.00"}
+  ]
+}

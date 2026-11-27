@@ -9,6 +9,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -25,13 +26,19 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-2000}
       LLM_PRICE_INPUT_CACHE_HIT_PER_MTOK: ${LLM_PRICE_INPUT_CACHE_HIT_PER_MTOK:-}
       LLM_PRICE_INPUT_CACHE_MISS_PER_MTOK: ${LLM_PRICE_INPUT_CACHE_MISS_PER_MTOK:-}
       LLM_PRICE_OUTPUT_PER_MTOK: ${LLM_PRICE_OUTPUT_PER_MTOK:-}
       PROMPT_VERSION: ${PROMPT_VERSION:-v1}
+      MAX_INVOICE_CHARS: ${MAX_INVOICE_CHARS:-20000}
       LANGFUSE_HOST: ${LANGFUSE_HOST:-}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_UI_URL: ${LANGFUSE_UI_URL:-http://localhost:3001}
+      LANGFUSE_PROJECT_ID: ${LANGFUSE_PROJECT_ID:-}
+      GIT_SHA: ${GIT_SHA:-nogit}
     ports:
       - "127.0.0.1:${API_HOST_PORT:-8090}:8000"
     extra_hosts:
@@ -49,6 +56,20 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      args:
+        INSTALL_DEV: "true"
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}_test
+      GIT_SHA: ${GIT_SHA:-nogit}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["pytest"]
 
 volumes:
   pgdata:

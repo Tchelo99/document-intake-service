@@ -6,9 +6,10 @@
 | Date | 2026-11-26 |
 | Context | Cognivra AIX practical test, AI-native software engineer (brief v0.1, November 2026) |
 | Timebox | 180 minutes of build work (about 20 already spent on setup) |
-| Related | `CLAUDE.md` (locked decisions), `docs/QUESTIONS.md` (open questions for Cognivra), `docs/SPEC.md` (build contract, Phase 1), `docs/DECISIONS.md` (decision records, Phase 1) |
+| Scope of this document | The single source for the project: requirements, build contract (§4.10 to §4.13), delivery plan, decision records (Appendix C) and open questions for Cognivra (Appendix D) |
+| Related | `CLAUDE.md` (locked decisions, agent rules), `docs/LOOP_PROMPT.md` (build loop) |
 
-How to read this document: section 1 says what we build and how we know it worked. Section 2 says who uses it and what "done" means for each story. Section 3 draws the line between the LLM and the code and defines how quality is measured. Section 4 is the technical contract (API, data, rules, integrations). Section 5 is the delivery plan, the roadmap after the test, and the risks. Appendix A traces every brief requirement to this document; Appendix B lists decisions made while drafting, confirmed by the author.
+How to read this document: section 1 says what we build and how we know it worked. Section 2 says who uses it and what "done" means for each story. Section 3 draws the line between the LLM and the code and defines how quality is measured. Section 4 is the technical contract (API, data, rules, integrations) and the build contract the coding agent follows (§4.10 to §4.13). Section 5 is the delivery plan, the roadmap after the test, and the risks. Appendix A traces every brief requirement to this document; Appendix B lists decisions made while drafting; Appendix C holds the full decision records; Appendix D holds the open questions for Cognivra with the working assumptions.
 
 ---
 
@@ -47,7 +48,7 @@ The 10 samples are a smoke test, not a benchmark: 10 items cannot separate a 90%
 | **AP clerk** | Accounts-payable operator who today retypes invoices into the finance system | Get the fields without retyping; see at a glance whether an invoice can be booked; understand exactly why one was refused | UI: Process and History pages |
 | **Integrating system** | Downstream ERP / AP workflow, built by an integration developer | A stable JSON contract; a clear distinction between "business rejection" and "technical failure"; machine-readable reasons | `POST /api/invoices`, `GET /api/invoices`, `GET /api/invoices/{id}` |
 | **AI engineer (service owner)** | The person who builds and maintains the extraction | Measure accuracy and cost per field; compare a prompt or model change against a baseline; find the step that caused a miss | `make eval`, Evaluation page, Langfuse traces and dataset runs |
-| **Cognivra reviewer** | Assessor in the 45-minute review call | Start the service with one command; verify every brief requirement; watch a small change made live with the agent | `make up`, `make eval`, README, PRD/SPEC, the code |
+| **Cognivra reviewer** | Assessor in the 45-minute review call | Start the service with one command; verify every brief requirement; watch a small change made live with the agent | `make up`, `make eval`, README, this PRD, the code |
 
 ### 2.2 User Stories and Acceptance Criteria
 
@@ -137,7 +138,7 @@ As a Cognivra reviewer, I want a small change to touch few, obvious places, so t
 
 1. Adding a currency symbol is one entry in the currency map plus one unit test.
 2. Adding or changing a validation rule is one function in `app/validation/` plus its registration in the rule list and its unit tests; the UI checklist picks it up without template changes.
-3. Adding an extracted field touches, in this order: the raw extraction schema, a new prompt file (`extract_v2.md`, `PROMPT_VERSION=v2`), normalisation, the output model, `db/init.sql`, the API response, the UI template, tests. `docs/SPEC.md` lists these change points.
+3. Adding an extracted field touches, in this order: the raw extraction schema, a new prompt file (`extract_v2.md`, `PROMPT_VERSION=v2`), normalisation, the output model, `db/init.sql`, the API response, the UI template, tests. §4.12 lists these change points.
 4. After any of these, `make check` passes and `make eval-replay` (or `make eval` for prompt changes) shows no regression.
 
 ### 2.3 User Flows
@@ -223,9 +224,9 @@ Why the line is drawn here: the brief's acceptance rule is arithmetic and calend
 | Setting | Value | Source |
 |---|---|---|
 | `model` | `LLM_MODEL=deepseek-flash` | DeepSeek pricing page: "Use `deepseek-flash` as the model name" |
-| Mode | **Non-thinking** (thinking is the default and must be disabled explicitly; exact request parameter verified in the DeepSeek thinking-mode guide in Phase 3) | Author decision: transcription needs no reasoning; fewer output tokens, lower latency and cost |
+| Mode | **Non-thinking**: `extra_body={"thinking": {"type": "disabled"}}` (thinking is the default, effort `high`) | Author decision: transcription needs no reasoning; fewer output tokens, lower latency and cost. Parameter from the DeepSeek API reference and thinking-mode guide (D-007) |
 | `response_format` | `{"type": "json_object"}`; the prompt contains the word "json" and an example of the output | DeepSeek JSON mode guide |
-| `temperature` | `0` if the model accepts it in non-thinking mode; if the docs or API say it is ignored, this is recorded in `docs/DECISIONS.md` | Determinism principle; to verify in Phase 3 |
+| `temperature` | `0` (range 0 to 2; the docs say it has no effect in thinking mode only). `top_p` is fixed at 1.0 in non-thinking mode and not sent | Determinism principle; DeepSeek API reference (D-007) |
 | `max_tokens` | `LLM_MAX_TOKENS` (default 2,000) so the JSON is never truncated | DeepSeek JSON guide recommends setting it |
 | Timeout | `LLM_TIMEOUT_SECONDS` (default 30) per call | Latency target (section 4.6) |
 | Transport retries | SDK default (2) for network errors, 429 and 5xx | Separate from the repair retry below |
@@ -270,8 +271,8 @@ Numbers are requested as decimal strings so they reach `Decimal` without passing
 4. A prompt or model change is evaluated as follows:
    1. Run `make eval` on the baseline (if not already stored) and on the candidate.
    2. Compare per field in the printed reports and in Langfuse (dataset runs side by side).
-   3. **Accept the change only if**: false accepts stay 0; no scored field loses a point; status stays 10/10; and every newly fixed or newly broken item has been opened and explained. Cost or latency increases above 50% are written down in `docs/DECISIONS.md` with the reason they are worth it.
-   4. Record the outcome (both run names, the per-field deltas, decision) in `docs/DECISIONS.md`.
+   3. **Accept the change only if**: false accepts stay 0; no scored field loses a point; status stays 10/10; and every newly fixed or newly broken item has been opened and explained. Cost or latency increases above 50% are written down with the reason they are worth it.
+   4. Record the outcome (both run names, the per-field deltas, decision) as a new decision record in Appendix C.
 5. With 10 samples, a one-point difference is one invoice; the decision is made on the individual misses, not on percentages.
 
 ### 3.4 Evaluation strategy
@@ -531,7 +532,7 @@ Every non-2xx response uses `{"error": {"code", "message", "details", "invoice_i
 
 #### 4.2.6 Health
 
-`GET /health` → 200 `{"status": "ok", "database": "ok", "langfuse": "ok"}`. Database unreachable → 503 with `"database": "unreachable"`. Langfuse unreachable → still 200 with `"langfuse": "unreachable"` (warning only; the deploy skill relies on this).
+`GET /health` → 200 `{"status": "ok", "database": "ok", "langfuse": "ok"}`. Database unreachable → 503 with `"status": "unavailable", "database": "unreachable"`. Langfuse unreachable → still 200 with `"langfuse": "unreachable"` (warning only; the deploy skill relies on this). Langfuse not configured (empty `LANGFUSE_HOST`) → `"langfuse": "disabled"`.
 
 #### 4.2.7 UI routes (HTML)
 
@@ -658,7 +659,7 @@ Decision: **accepted** if V-1, V-2 and V-3 all pass; otherwise **rejected**. No 
 
 | # | Code | When |
 |---|---|---|
-| W-1 | `line_arithmetic` | A line where `quantity × unit_price`, quantised to 2 places, ≠ `amount` (reasoning in `docs/DECISIONS.md`: the brief's rule is about the total; a per-line rounding or a pack price is common and not a rejection cause) |
+| W-1 | `line_arithmetic` | A line where `quantity × unit_price`, quantised to 2 places, ≠ `amount` (D-002: the brief's rule is about the total; a per-line rounding or a pack price is common and not a rejection cause) |
 | W-2 | `tax_missing` | No tax amount on the invoice; `tax_amount` stays `null` and counts as 0 in V-3 |
 | W-3 | `precision_lost` | Quantising a money value changed it (for example a unit price of `0.085`) |
 
@@ -736,14 +737,14 @@ Trace-level attributes: tags `status:<accepted|rejected|failed>` and `source:<ap
 2. **Confidential material**: the brief PDF is git-ignored (`*.pdf`) and never committed. `CLAUDE.local.md` (VM host, SSH command, paths) is git-ignored; its values never appear in committed files, docs, commit messages or logs. Exported agent transcripts are redacted of the VM host address, SSH command and key path before they are committed.
 3. **Repository**: private GitHub repository, access given to the Cognivra reviewers. The 10 samples are committed (invented data, needed by the eval).
 4. **External LLM / data residency**: for this test, invoice text is sent to the DeepSeek API; this is acceptable because all sample data is invented and the purpose is to assess engineering approach. **In a real deployment, supplier invoices go to a self-hosted LLM** behind an OpenAI-compatible endpoint (for example vLLM); the switch is `LLM_BASE_URL` + `LLM_MODEL` + prices, then a comparison eval run (section 3.4.6). No real supplier data is sent to DeepSeek.
-5. **Raw text retention**: raw invoice text and raw LLM outputs are stored (database and Langfuse) for audit, with no automatic deletion in the MVP. The production retention period is an open question for Cognivra (`docs/QUESTIONS.md`).
+5. **Raw text retention**: raw invoice text and raw LLM outputs are stored (database and Langfuse) for audit, with no automatic deletion in the MVP. The production retention period is an open question for Cognivra (Appendix D, Q17).
 6. **Network exposure**: API published on `127.0.0.1` only; Postgres not published; Langfuse reached through the host gateway. Public exposure only with the author's approval (deployment rules).
 7. **Untrusted input / prompt injection**: invoice text is untrusted. The LLM has no tools and no side effects; its output is only accepted through the strict schema; acceptance is decided by code. The worst an injected instruction can do is produce wrong field values, which the arithmetic rule and the eval are designed to surface. The UI escapes all invoice text (Jinja2 autoescape) and never renders it as HTML.
 8. **No PII in logs**: see 4.7.
 
-### 4.9 Decision Records Referenced
+### 4.9 Decision Records
 
-Recorded in `docs/DECISIONS.md` during Phase 1 (one short record each: context, decision, consequence).
+Summary of the decisions; the full records (context, decision, consequences) are in Appendix C. New decisions, and facts confirmed in official docs during the build, are added to Appendix C.
 
 | ID | Decision |
 |---|---|
@@ -757,6 +758,958 @@ Recorded in `docs/DECISIONS.md` during Phase 1 (one short record each: context, 
 | D-008 | Cost computed with peak prices (upper bound) |
 | D-009 | Money serialised as 2-decimal strings in the API |
 | D-010 | Eval results stored in Langfuse (primary) and PostgreSQL (UI, offline fallback), from one comparator |
+| D-011 | Langfuse reachability uses `GET /api/public/health` (no auth, 200 = up) |
+| D-012 | Container checks run on the VM; phase-check deploys of `dev` HEAD have standing approval |
+| D-013 | Deploys check out one pushed commit in a git clone on the VM (read-only deploy key) |
+| D-014 | Tests run in a `test` compose service built with dev dependencies, against `<POSTGRES_DB>_test` |
+| D-015 | Langfuse SDK v4 experiment API for the eval (facts checked in the SDK 4.18.0 source and docs), dataset item ids prefixed with the dataset name |
+| D-016 | UI assets: HTMX 2.0.11 from jsDelivr with SRI; Tailwind 4.3.5 compiled at image build time by the standalone CLI, served as one static CSS file |
+
+### 4.10 Build Contract
+
+Exact contract for the coding agent: modules, signatures, models, messages, codes, tables. If the code and this section disagree, stop, ask, update this PRD, then change the code.
+
+Conventions for the whole codebase:
+
+- Python 3.12, type hints everywhere, `mypy --strict` clean. No `Any`, no `# type: ignore`, no `noqa` without asking first.
+- Money is `decimal.Decimal`, never `float`. JSON from the LLM and from `expected.json` is parsed with `json.loads(..., parse_float=Decimal)`.
+- Pure modules (`intake`, `normalise`, `validation`, `eval/compare.py`, `observability/cost.py`) import nothing from FastAPI, SQLAlchemy, `openai` or Langfuse.
+- Names come from the domain: `invoice`, `line_item`, `rejection_reason`, `warning`, `check`.
+- Unit tests never call the network or the database.
+
+#### 4.10.1 Package layout
+
+```
+app/
+├── main.py                      # FastAPI app factory, lifespan, router registration, /health
+├── config.py                    # Settings (pydantic-settings)
+├── pipeline.py                  # process_invoice(): intake → extract → normalise → validate → persist
+├── domain/
+│   └── models.py                # enums, RawExtraction, NormalisedInvoice, Issue, Check, ValidationOutcome, ProcessedInvoice
+├── intake/
+│   └── text.py                  # clean_text()
+├── extraction/
+│   ├── prompts/extract_v1.md    # versioned prompt files, never edited after use
+│   ├── prompt.py                # load_prompt(), build_messages(), build_repair_messages()
+│   ├── client.py                # LLMClient protocol, LLMCall, DeepSeekClient
+│   ├── replay.py                # ReplayClient (recorded responses)
+│   └── extract.py               # extract(), ExtractionResult, ExtractionFailed, LLMUnavailable
+├── normalise/
+│   ├── text.py                  # normalise_text()
+│   ├── dates.py                 # parse_invoice_date()
+│   ├── currency.py              # CURRENCY_MAP, map_currency()
+│   ├── money.py                 # quantise_money()
+│   └── invoice.py               # normalise_invoice()
+├── validation/
+│   ├── rules.py                 # required_fields, invoice_date_valid, totals_match
+│   ├── warnings.py              # line_arithmetic, tax_missing
+│   └── validate.py              # RULES, WARNING_RULES, RULE_LABELS, validate()
+├── storage/
+│   ├── db.py                    # engine, session factory
+│   ├── tables.py                # SQLAlchemy 2 typed ORM classes
+│   └── repository.py            # save_invoice(), get_invoice(), list_invoices(), eval run functions
+├── api/
+│   ├── schemas.py               # request/response models
+│   ├── errors.py                # ApiError, exception handlers
+│   └── routes.py                # /api/invoices routes
+├── web/
+│   ├── routes.py                # HTML routes
+│   ├── templates/               # base.html, process.html, history.html, record.html, evaluation.html, partials/
+│   └── static/                  # app.css (small overrides only)
+├── eval/
+│   ├── __main__.py              # CLI: python -m app.eval [--replay]
+│   ├── samples.py               # load_samples(), ExpectedInvoice
+│   ├── compare.py               # comparator, EXPECTED_CAUSES
+│   ├── runner.py                # run_eval(): Langfuse experiment or plain loop
+│   ├── langfuse_run.py          # dataset sync, scores
+│   └── report.py                # rich report
+└── observability/
+    ├── cost.py                  # Prices, cost_usd()
+    ├── tracing.py               # Tracer (safe Langfuse wrapper), trace_url()
+    └── logging.py               # JSON log formatter, configure_logging()
+db/init.sql
+tests/
+├── unit/                        # pure tests, run by `make check`
+├── integration/                 # API + database, run in the container by `make test`
+└── fixtures/
+    ├── as_written/invoice_01..10.json      # perfect transcriptions (hand-written)
+    └── llm_responses/invoice_01..10.json   # recorded DeepSeek responses
+```
+
+#### 4.10.2 Configuration (`app/config.py`)
+
+`class Settings(BaseSettings)` with `model_config = SettingsConfigDict(env_file=None, extra="ignore")`; one cached accessor `get_settings() -> Settings` (`functools.lru_cache`). Compose passes the environment; nothing reads `.env` directly.
+
+| Field | Env | Type | Default |
+|---|---|---|---|
+| `database_url` | `DATABASE_URL` | `str` | required |
+| `llm_base_url` | `LLM_BASE_URL` | `str` | `https://api.deepseek.com` |
+| `llm_api_key` | `LLM_API_KEY` | `SecretStr` | `""` (required for live calls only) |
+| `llm_model` | `LLM_MODEL` | `str` | required |
+| `llm_timeout_seconds` | `LLM_TIMEOUT_SECONDS` | `float` | `30` |
+| `llm_max_tokens` | `LLM_MAX_TOKENS` | `int` | `2000` |
+| `llm_price_input_cache_hit_per_mtok` | `LLM_PRICE_INPUT_CACHE_HIT_PER_MTOK` | `Decimal` | required |
+| `llm_price_input_cache_miss_per_mtok` | `LLM_PRICE_INPUT_CACHE_MISS_PER_MTOK` | `Decimal` | required |
+| `llm_price_output_per_mtok` | `LLM_PRICE_OUTPUT_PER_MTOK` | `Decimal` | required |
+| `prompt_version` | `PROMPT_VERSION` | `str` | `v1` |
+| `max_invoice_chars` | `MAX_INVOICE_CHARS` | `int` | `20000` |
+| `langfuse_host` | `LANGFUSE_HOST` | `str` | `""` (empty = tracing off) |
+| `langfuse_public_key` | `LANGFUSE_PUBLIC_KEY` | `str` | `""` |
+| `langfuse_secret_key` | `LANGFUSE_SECRET_KEY` | `SecretStr` | `""` |
+| `langfuse_ui_url` | `LANGFUSE_UI_URL` | `str` | `http://localhost:3001` |
+| `langfuse_project_id` | `LANGFUSE_PROJECT_ID` | `str` | `""` (empty = no links) |
+| `git_sha` | `GIT_SHA` | `str` | `nogit` |
+
+`.env.example` and `docker-compose.yml` (`api.environment`) list every variable above.
+
+#### 4.10.3 Domain models (`app/domain/models.py`)
+
+Pydantic v2 models, frozen (`ConfigDict(frozen=True)`) unless stated.
+
+```python
+class InvoiceStatus(StrEnum):
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    FAILED = "failed"
+
+
+class Source(StrEnum):
+    API = "api"
+    UI = "ui"
+    EVAL = "eval"
+
+
+class ReasonCode(StrEnum):
+    MISSING_FIELD = "missing_field"
+    INVOICE_DATE_INVALID = "invoice_date_invalid"
+    TOTALS_MISMATCH = "totals_mismatch"
+
+
+class WarningCode(StrEnum):
+    LINE_ARITHMETIC = "line_arithmetic"
+    TAX_MISSING = "tax_missing"
+    PRECISION_LOST = "precision_lost"
+
+
+class DateStatus(StrEnum):
+    OK = "ok"
+    MISSING = "missing"  # nothing written
+    INVALID = "invalid"  # written but not a real or parseable date
+
+
+class Issue(BaseModel):  # a rejection reason or a warning
+    code: str  # a ReasonCode or WarningCode value
+    field: str | None  # "invoice_number", "total", "line_items[2].amount", or None
+    message: str
+
+
+class Check(BaseModel):
+    rule: str  # e.g. "totals_match"
+    passed: bool | None  # None = skipped
+
+
+class RawLineItem(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    description: str
+    quantity: Decimal | None
+    unit_price: Decimal | None
+    amount: Decimal | None
+
+
+class RawExtraction(BaseModel):  # exactly what the LLM must return
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    supplier_name: str | None
+    invoice_number: str | None
+    date_raw: str | None
+    currency_raw: str | None
+    total: Decimal | None
+    tax_amount: Decimal | None
+    line_items: list[RawLineItem]
+
+
+class LineItem(BaseModel):
+    description: str
+    quantity: Decimal | None  # as written, not quantised
+    unit_price: Decimal | None  # 2 dp
+    amount: Decimal | None  # 2 dp
+
+
+class NormalisedInvoice(BaseModel):
+    supplier_name: str | None
+    invoice_number: str | None
+    invoice_date: date | None
+    invoice_date_raw: str | None
+    date_status: DateStatus
+    currency: str | None  # ISO 4217
+    currency_raw: str | None
+    total: Decimal | None  # 2 dp
+    tax_amount: Decimal | None  # 2 dp
+    line_items: list[LineItem]
+
+
+class ValidationOutcome(BaseModel):
+    status: InvoiceStatus  # ACCEPTED or REJECTED only
+    rejection_reasons: list[Issue]
+    warnings: list[Issue]
+    checks: list[Check]
+
+
+class TokenUsage(BaseModel):
+    input_cache_hit: int
+    input_cache_miss: int
+    output: int
+
+
+class ProcessedInvoice(BaseModel):  # returned by process_invoice() for every outcome
+    id: UUID
+    created_at: datetime
+    source: Source
+    source_name: str | None
+    status: InvoiceStatus
+    invoice: NormalisedInvoice | None  # None only when FAILED
+    rejection_reasons: list[Issue]
+    warnings: list[Issue]
+    checks: list[Check]
+    error_code: str | None  # "extraction_failed" | "llm_unavailable" when FAILED
+    error_message: str | None
+    error_details: dict[str, str | int] | None
+    model: str
+    model_returned: str | None
+    prompt_version: str
+    attempts: int
+    tokens: TokenUsage
+    cost_usd: Decimal
+    latency_ms: int
+    llm_latency_ms: int
+    trace_id: str | None
+```
+
+LLM content is parsed with `RawExtraction.model_validate(json.loads(content, parse_float=Decimal))`. Pydantic's lax mode converts decimal strings (`"1068.00"`) and ints to `Decimal`; anything else (`"1,068.00"`, `"abc"`) is a validation error and triggers the repair retry.
+
+#### 4.10.4 Intake (`app/intake/text.py`)
+
+```python
+class InvalidInput(ValueError): ...
+
+def clean_text(text: str, max_chars: int) -> str
+```
+
+1. Remove a leading BOM (`﻿`).
+2. Replace `\r\n` and `\r` with `\n`.
+3. `text.strip()` empty → `InvalidInput("Invoice text is empty.")`.
+4. `len(text) > max_chars` → `InvalidInput(f"Invoice text is longer than {max_chars} characters.")`.
+5. Return the text unstripped inside (layout matters to the LLM).
+
+#### 4.10.5 Extraction (`app/extraction/`)
+
+**Client protocol (`client.py`)**
+
+```python
+class ChatMessage(TypedDict):
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+@dataclass(frozen=True)
+class LLMCall:
+    content: str
+    usage: TokenUsage
+    model_returned: str | None
+    latency_ms: int
+
+class LLMClientError(Exception):          # transport-level failure after SDK retries
+    reason: str
+
+class LLMClient(Protocol):
+    def complete(self, messages: list[ChatMessage]) -> LLMCall: ...
+
+class DeepSeekClient:                     # implements LLMClient
+    def __init__(self, settings: Settings) -> None
+    def complete(self, messages: list[ChatMessage]) -> LLMCall
+```
+
+`DeepSeekClient.complete()`:
+
+- `openai.OpenAI(base_url=settings.llm_base_url, api_key=..., timeout=settings.llm_timeout_seconds)` (SDK default `max_retries=2`).
+- `chat.completions.create(model=settings.llm_model, messages=..., response_format={"type": "json_object"}, max_tokens=settings.llm_max_tokens, temperature=0, extra_body={"thinking": {"type": "disabled"}})`. The `thinking` object is not an OpenAI SDK argument, so it goes in `extra_body` (DeepSeek thinking-mode guide); `type: "disabled"` takes precedence over `reasoning_effort`. Verified in Phase 3, D-007.
+- Usage: `input_cache_hit = usage.prompt_cache_hit_tokens`, `input_cache_miss = usage.prompt_cache_miss_tokens`, `output = usage.completion_tokens` (missing → 0); `model_returned = response.model`; `content = choices[0].message.content or ""`.
+- `openai.APITimeoutError`, `APIConnectionError`, `APIStatusError` → `LLMClientError` with reason `"timeout after 30 s"`, `"connection error"` or `"HTTP <status>"`.
+
+**Replay client (`replay.py`)**
+
+```python
+class ReplayClient:                       # implements LLMClient
+    def __init__(self, fixtures_dir: Path) -> None
+    def complete(self, messages: list[ChatMessage]) -> LLMCall
+```
+
+Fixture file `tests/fixtures/llm_responses/invoice_XX.json`:
+
+```json
+{
+  "file": "invoice_04.txt",
+  "text_sha256": "<sha256 of the cleaned invoice text>",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T11:02:00Z",
+  "calls": [
+    {"content": "{...raw LLM JSON...}", "usage": {"input_cache_hit": 0, "input_cache_miss": 1400, "output": 420},
+     "model_returned": "<as returned>", "latency_ms": 3900}
+  ]
+}
+```
+
+`complete()` finds the fixture whose `text_sha256` equals the SHA-256 of the first `user` message (the invoice text) and returns `calls[n]`, where `n` is the number of assistant messages already in `messages` (0 for the first call, 1 for the repair call). No fixture → `LLMClientError("no recorded response")`.
+
+**Prompt (`prompt.py`, `prompts/extract_v1.md`)**
+
+```python
+def load_prompt(version: str) -> str            # prompts/extract_{version}.md; missing → FileNotFoundError at startup
+def build_messages(system_prompt: str, invoice_text: str) -> list[ChatMessage]
+def build_repair_messages(first: list[ChatMessage], bad_content: str, error: str) -> list[ChatMessage]
+```
+
+`extract_v1.md` contains, in this order:
+
+1. Role: transcribe one supplier invoice into json.
+2. The output json shape (`RawExtraction`), field by field, with types.
+3. Rules:
+   - Copy values as written. Never calculate, correct, complete or guess. If a total does not equal the sum of the lines, copy it anyway.
+   - A field not present on the invoice is `null`. Never derive an invoice number from another reference unless it is labelled as the invoice number or reference.
+   - `date_raw`: the invoice date exactly as written. `currency_raw`: the currency code or symbol exactly as written (`DA`, `SR`, `€`, `US$`, `$`, `EUR`).
+   - Numbers: plain decimal strings with `.` as decimal separator and no thousands separators (`14 500,00` → `"14500.00"`, `1,068.00` → `"1068.00"`), sign kept. A notation change only.
+   - Line items: one entry per billed line, in invoice order; a discount or credit line is a line item with a negative amount; subtotal, tax and total lines are not items; descriptions verbatim.
+   - `tax_amount`: as written (`0.00` when the invoice states zero tax); `null` when no tax is stated.
+   - `total`: the final amount payable as written.
+4. One example: an **invented** invoice (not from `data/samples/`) and its json output.
+5. "Return only the json object."
+
+Repair message (user role): `"Your previous answer was not valid for the required json shape: {error}. Return the corrected json object only. The same rules apply: copy values as written, never calculate or fill in missing values."`
+
+**Extract (`extract.py`)**
+
+```python
+@dataclass(frozen=True)
+class ExtractionResult:
+    raw: RawExtraction
+    calls: list[LLMCall]                  # 1 or 2
+
+class SchemaError(Exception): ...
+
+class ExtractionFailed(Exception):
+    calls: list[LLMCall]
+    last_error: str
+
+class LLMUnavailable(Exception):
+    calls: list[LLMCall]                  # calls completed before the failure (0 or 1)
+    reason: str
+
+def parse_raw_extraction(content: str) -> RawExtraction       # raises SchemaError
+def extract(invoice_text: str, client: LLMClient, system_prompt: str) -> ExtractionResult
+```
+
+- `parse_raw_extraction`: blank content → `SchemaError("empty response")`; `json.JSONDecodeError` → `SchemaError("not valid json: <msg>")`; `pydantic.ValidationError` → `SchemaError` with errors formatted `"<loc>: <msg>"`, joined by `"; "`, at most 500 characters.
+- `extract`: call 1 → parse; on `SchemaError`, build repair messages → call 2 → parse; second `SchemaError` → `ExtractionFailed`. `LLMClientError` at any call → `LLMUnavailable`. Exactly one repair retry, no loop.
+
+#### 4.10.6 Normalisation (`app/normalise/`)
+
+Pure functions; rule ids refer to §4.4.1.
+
+```python
+def normalise_text(value: str | None) -> str | None                                     # N-1
+def parse_invoice_date(date_raw: str | None) -> tuple[date | None, DateStatus]           # N-2..N-6
+def map_currency(currency_raw: str | None) -> str | None                                # N-7
+def quantise_money(value: Decimal | None, field: str) -> tuple[Decimal | None, list[Issue]]  # N-8
+def normalise_invoice(raw: RawExtraction) -> tuple[NormalisedInvoice, list[Issue]]      # warnings out
+```
+
+**`normalise_text`**: `None` → `None`; `" ".join(value.split())`; empty → `None`.
+
+**`parse_invoice_date`** (input passed through `normalise_text` first):
+
+| Pattern (full match, case-insensitive) | Interpretation |
+|---|---|
+| `\d{4}-\d{1,2}-\d{1,2}` | `YYYY-MM-DD` |
+| `\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}` | `DD MM YYYY` (day first, D-003) |
+| `\d{1,2} <month> \d{4}` | day, month name, year |
+| `<month> \d{1,2},? \d{4}` | month name, day, year |
+
+`<month>`: English full names and 3-letter abbreviations (optional trailing `.`), and French full names with or without accents (`janvier`, `février`/`fevrier`, `mars`, `avril`, `mai`, `juin`, `juillet`, `août`/`aout`, `septembre`, `octobre`, `novembre`, `décembre`/`decembre`); optional `1er` for French day 1.
+
+Results: `None` → `(None, MISSING)`; matched and `date(y, m, d)` succeeds → `(date, OK)`; matched but `ValueError` (`31/02/2026`) → `(None, INVALID)`; no pattern matched → `(None, INVALID)`.
+
+**`CURRENCY_MAP`** (keys compared after `strip()` and `upper()`; non-Latin symbols are unaffected by `upper()`):
+
+```python
+CURRENCY_MAP = {
+    "SAR": "SAR",
+    "SR": "SAR",
+    "ر.س": "SAR",
+    "USD": "USD",
+    "$": "USD",
+    "US$": "USD",
+    "EUR": "EUR",
+    "€": "EUR",
+    "DZD": "DZD",
+    "DA": "DZD",
+    "دج": "DZD",
+}
+```
+
+`map_currency`: `None` or unknown → `None`.
+
+**`quantise_money`**: `None` → `(None, [])`. `q = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`; if `q != value` → `Issue("precision_lost", field, f"{label} {value} was rounded to {q}.")`.
+
+**`normalise_invoice`**: N-1 on `supplier_name`, `invoice_number` and each `description` (a description that becomes `None` becomes `""`); dates; currency; money on `total`, `tax_amount`, and each line's `unit_price` and `amount` (fields `line_items[i].unit_price` / `line_items[i].amount`, 0-based `i`); `quantity` unchanged; line order unchanged. Returns the invoice and the `precision_lost` warnings.
+
+#### 4.10.7 Validation (`app/validation/`)
+
+```python
+RuleResult = tuple[Check, list[Issue]]
+Rule = Callable[[NormalisedInvoice], RuleResult]
+WarningRule = Callable[[NormalisedInvoice], list[Issue]]
+
+RULES: tuple[Rule, ...] = (required_fields, invoice_date_valid, totals_match)
+WARNING_RULES: tuple[WarningRule, ...] = (line_arithmetic, tax_missing)
+RULE_LABELS: dict[str, str] = {
+    "required_fields": "Required fields present",
+    "invoice_date_valid": "Invoice date is a valid date",
+    "totals_match": "Line items plus tax equal the total",
+}
+
+def validate(invoice: NormalisedInvoice, normalise_warnings: list[Issue]) -> ValidationOutcome
+```
+
+`validate` runs every rule in `RULES` (never stops at the first failure) and every rule in `WARNING_RULES`, appends `normalise_warnings`, and sets `REJECTED` if any check has `passed is False`, else `ACCEPTED`. The UI renders the checklist from `checks` + `RULE_LABELS`, so a new rule needs no template change.
+
+Field labels used in messages: `supplier_name` → "supplier name", `invoice_number` → "invoice number", `invoice_date` → "invoice date", `currency` → "currency", `total` → "total", `line_items[i].amount` → "amount on line {i+1}".
+
+| Rule | Logic | Issues on failure (exact messages) |
+|---|---|---|
+| `required_fields` (V-1) | Missing when `None`: `supplier_name`, `invoice_number`, `currency`, `total`; `invoice_date` only when `date_status == MISSING`; each line's `amount` | One `Issue("missing_field", field, "Required field missing: {label}.")` per missing field; for `currency` with a non-null `currency_raw`: `"Required field missing: currency (unknown symbol '{currency_raw}')."` |
+| `invoice_date_valid` (V-2) | Fails only when `date_status == INVALID` | `Issue("invoice_date_invalid", "invoice_date", "Invoice date is not a valid date (written: {invoice_date_raw}).")` |
+| `totals_match` (V-3) | Skipped (`passed=None`) when `total` or any line `amount` is `None`. Else `lines = sum(amounts)` (empty → `0.00`), `tax = tax_amount or 0.00`, `computed = lines + tax`; passes when `computed == total` | `Issue("totals_mismatch", "total", "Line items plus tax do not add up to the stated total: {lines} + {tax} = {computed}, stated {total}, difference {computed - total}.")`, values with 2 decimals |
+
+| Warning rule | Logic | Issue |
+|---|---|---|
+| `line_arithmetic` (W-1) | For each line with `quantity`, `unit_price` and `amount`: `(quantity * unit_price).quantize(0.01, ROUND_HALF_UP) != amount` | `Issue("line_arithmetic", "line_items[i].amount", "Line {i+1}: {quantity} x {unit_price} = {product}, stated {amount}.")` |
+| `tax_missing` (W-2) | `tax_amount is None` | `Issue("tax_missing", "tax_amount", "No tax amount stated; counted as 0.00.")` |
+
+#### 4.10.8 Cost (`app/observability/cost.py`)
+
+```python
+@dataclass(frozen=True)
+class Prices:
+    input_cache_hit_per_mtok: Decimal
+    input_cache_miss_per_mtok: Decimal
+    output_per_mtok: Decimal
+
+class HasUsage(Protocol):              # LLMCall satisfies it; keeps cost.py free of openai
+    @property
+    def usage(self) -> TokenUsage: ...
+
+def cost_usd(usage: TokenUsage, prices: Prices) -> Decimal
+def total_usage(calls: Sequence[HasUsage]) -> TokenUsage
+```
+
+`Prices.from_settings(settings)` reads the three `LLM_PRICE_*` values.
+
+`cost_usd = (hit × p_hit + miss × p_miss + out × p_out) / 1_000_000`, quantised to `Decimal("0.000001")` with `ROUND_HALF_UP`. Peak prices (D-008).
+
+#### 4.10.9 Pipeline (`app/pipeline.py`)
+
+```python
+@dataclass(frozen=True)
+class PipelineDeps:
+    settings: Settings
+    llm: LLMClient
+    session_factory: sessionmaker[Session]
+    tracer: Tracer
+
+def process_invoice(text: str, *, source: Source, source_name: str | None,
+                    deps: PipelineDeps, eval_run_id: UUID | None = None) -> ProcessedInvoice
+```
+
+Steps, each inside a tracer span of the same name:
+
+1. `intake`: `clean_text(text, settings.max_invoice_chars)`. `InvalidInput` propagates (nothing stored; API → 422).
+2. `extract`: `extract(cleaned, deps.llm, load_prompt(settings.prompt_version))`; each call is a generation (`extract.call_1`, `extract.call_2`) with usage and cost.
+   - `ExtractionFailed` → `FAILED`, `error_code="extraction_failed"`, message "The LLM output did not match the extraction schema after 1 repair retry.", details `{"attempts": n, "last_error": ...}`; go to step 5.
+   - `LLMUnavailable` → `FAILED`, `error_code="llm_unavailable"`, message "The LLM API could not be reached.", details `{"reason": ...}`; go to step 5.
+3. `normalise`: `normalise_invoice(raw)`.
+4. `validate`: `validate(invoice, warnings)`.
+5. `persist`: one transaction writes the `invoices` row and its `line_items` rows. Tokens and cost are summed over all calls; `latency_ms` is wall time from the start of step 1 to the database write in step 5 (`time.perf_counter`; the row stores it, so the commit itself is not counted); `llm_latency_ms` is the sum of call latencies.
+6. Return `ProcessedInvoice`; the trace gets output `{status, invoice_id}` and tags `status:<status>`, `source:<source>`.
+
+`process_invoice` never raises for `FAILED`; callers map `status == FAILED` to HTTP 502. A database error raises (API → 500).
+
+#### 4.10.10 Storage
+
+**Schema (`db/init.sql`)**, mounted read-only into the `db` service at `/docker-entrypoint-initdb.d/001-init.sql` (runs once, on an empty volume). Locally, a schema change means `docker compose -p document-intake down -v` then `make up`; never on the VM.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE eval_runs (
+    id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_name             TEXT NOT NULL,
+    started_at           TIMESTAMPTZ NOT NULL,
+    finished_at          TIMESTAMPTZ,
+    mode                 TEXT NOT NULL CHECK (mode IN ('live', 'replay')),
+    model                TEXT NOT NULL,
+    prompt_version       TEXT NOT NULL,
+    git_sha              TEXT NOT NULL,
+    dataset_name         TEXT NOT NULL,
+    field_accuracy       JSONB NOT NULL DEFAULT '{}'::jsonb,
+    exact_match_rate     NUMERIC(5,4),
+    false_accepts        INTEGER NOT NULL DEFAULT 0,
+    false_rejects        INTEGER NOT NULL DEFAULT 0,
+    cause_matches        INTEGER NOT NULL DEFAULT 0,
+    cause_total          INTEGER NOT NULL DEFAULT 0,
+    cost_total_usd       NUMERIC(12,6) NOT NULL DEFAULT 0,
+    cost_mean_usd        NUMERIC(12,6) NOT NULL DEFAULT 0,
+    latency_p50_ms       INTEGER,
+    latency_max_ms       INTEGER,
+    schema_failures      INTEGER NOT NULL DEFAULT 0,
+    repair_retries       INTEGER NOT NULL DEFAULT 0,
+    extraction_failures  INTEGER NOT NULL DEFAULT 0,
+    langfuse_status      TEXT NOT NULL CHECK (langfuse_status IN ('recorded', 'unreachable')),
+    langfuse_run_url     TEXT
+);
+CREATE INDEX eval_runs_started_idx ON eval_runs (started_at DESC);
+
+CREATE TABLE invoices (
+    id                       UUID PRIMARY KEY,
+    created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
+    source                   TEXT NOT NULL CHECK (source IN ('api', 'ui', 'eval')),
+    source_name              TEXT,
+    eval_run_id              UUID REFERENCES eval_runs (id) ON DELETE SET NULL,
+    raw_text                 TEXT NOT NULL,
+    text_sha256              CHAR(64) NOT NULL,
+    status                   TEXT NOT NULL CHECK (status IN ('accepted', 'rejected', 'failed')),
+    supplier_name            TEXT,
+    invoice_number           TEXT,
+    invoice_date             DATE,
+    invoice_date_raw         TEXT,
+    currency                 CHAR(3),
+    currency_raw             TEXT,
+    total                    NUMERIC(18,2),
+    tax_amount               NUMERIC(18,2),
+    rejection_reasons        JSONB NOT NULL DEFAULT '[]'::jsonb,
+    warnings                 JSONB NOT NULL DEFAULT '[]'::jsonb,
+    checks                   JSONB NOT NULL DEFAULT '[]'::jsonb,
+    raw_llm_outputs          JSONB NOT NULL DEFAULT '[]'::jsonb,
+    error_code               TEXT,
+    extraction_error         TEXT,
+    prompt_version           TEXT NOT NULL,
+    model                    TEXT NOT NULL,
+    model_returned           TEXT,
+    attempts                 SMALLINT NOT NULL DEFAULT 0,
+    input_cache_hit_tokens   INTEGER NOT NULL DEFAULT 0,
+    input_cache_miss_tokens  INTEGER NOT NULL DEFAULT 0,
+    output_tokens            INTEGER NOT NULL DEFAULT 0,
+    cost_usd                 NUMERIC(12,6) NOT NULL DEFAULT 0,
+    latency_ms               INTEGER NOT NULL,
+    llm_latency_ms           INTEGER NOT NULL DEFAULT 0,
+    langfuse_trace_id        TEXT
+);
+CREATE INDEX invoices_created_idx ON invoices (created_at DESC);
+CREATE INDEX invoices_status_created_idx ON invoices (status, created_at DESC);
+CREATE INDEX invoices_source_idx ON invoices (source);
+CREATE INDEX invoices_sha_idx ON invoices (text_sha256);
+
+CREATE TABLE line_items (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    invoice_id   UUID NOT NULL REFERENCES invoices (id) ON DELETE CASCADE,
+    position     SMALLINT NOT NULL,
+    description  TEXT NOT NULL,
+    quantity     NUMERIC(18,4),
+    unit_price   NUMERIC(18,2),
+    amount       NUMERIC(18,2),
+    UNIQUE (invoice_id, position)
+);
+
+CREATE TABLE eval_results (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    eval_run_id   UUID NOT NULL REFERENCES eval_runs (id) ON DELETE CASCADE,
+    file          TEXT NOT NULL,
+    invoice_id    UUID REFERENCES invoices (id) ON DELETE SET NULL,
+    expected      JSONB NOT NULL,
+    actual        JSONB,
+    field_scores  JSONB NOT NULL,
+    exact_match   BOOLEAN NOT NULL,
+    cause_match   BOOLEAN,
+    misses        JSONB NOT NULL DEFAULT '[]'::jsonb,
+    cost_usd      NUMERIC(12,6) NOT NULL DEFAULT 0,
+    latency_ms    INTEGER,
+    UNIQUE (eval_run_id, file)
+);
+```
+
+`raw_llm_outputs` holds one entry per call: `{"content", "usage", "model_returned", "latency_ms"}`. Quantities with more than 4 decimals are out of scope (Postgres rejects them).
+
+**ORM and repository**: `app/storage/tables.py` has a `DeclarativeBase` subclass and `Mapped[...]` classes `InvoiceRow`, `LineItemRow` (relationship ordered by `position`), `EvalRunRow`, `EvalResultRow`, matching the DDL exactly. The ORM never creates tables.
+
+```python
+def save_invoice(session: Session, processed: ProcessedInvoice, raw_text: str,
+                 raw_llm_outputs: list[LLMCall], eval_run_id: UUID | None) -> None
+def get_invoice(session: Session, invoice_id: UUID) -> ProcessedInvoice | None
+def get_raw_text(session: Session, invoice_id: UUID) -> str | None
+def list_invoices(session: Session, *, status: InvoiceStatus | None, source: Source | None,
+                  include_eval: bool, limit: int, offset: int) -> list[InvoiceSummary]
+def create_eval_run(session: Session, run: EvalRunStart) -> UUID
+def finish_eval_run(session: Session, run_id: UUID, summary: RunSummary,
+                    items: list[EvalItem], langfuse_status: str, langfuse_run_url: str | None) -> None
+def latest_eval_run(session: Session) -> EvalRunView | None
+```
+
+`InvoiceSummary`: `id, created_at, status, supplier_name, invoice_number, total, currency, invoice_date, source`. `include_eval=False` hides `source = eval` records (History page); the JSON API passes `include_eval=True` and filters only by the `source` it is given. `InvoiceSummaryOut` (API) has the same fields, with `total` as a `Money` string. `EvalRunStart`: `run_name, started_at, mode, model, prompt_version, git_sha, dataset_name`. `EvalItem`: one `ItemRun` with its `ExpectedInvoice` and the actual status and `NormalisedInvoice` (`None` when failed), which fill `eval_results.expected` and `actual`. `EvalRunView`: the `eval_runs` row and its `eval_results` (ordered by file); `latest_eval_run` returns the newest finished run.
+
+#### 4.10.11 JSON API (`app/api/`)
+
+| Method | Path | Behaviour |
+|---|---|---|
+| POST | `/api/invoices` | Validate `InvoiceRequest`; `process_invoice(source=API)`; `ACCEPTED` / `REJECTED` → 200 `InvoiceResponse`; `FAILED` → 502 `ErrorResponse` with `invoice_id` |
+| GET | `/api/invoices` | Query `status`, `source`, `limit` (1–200, default 50), `offset` (≥ 0) → 200 `{"items": [InvoiceSummaryOut], "limit", "offset"}` |
+| GET | `/api/invoices/{invoice_id}` | 200 `InvoiceResponse` (a `failed` record returns 200 with `status: "failed"` and an `error` object); unknown → 404 |
+| GET | `/health` | §4.2.6 |
+
+```python
+Money = Annotated[Decimal, PlainSerializer(lambda v: f"{v:.2f}", return_type=str)]
+Quantity = Annotated[
+    Decimal, PlainSerializer(lambda v: format(v.normalize(), "f"), return_type=str)
+]
+
+
+class InvoiceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1)
+    source_name: str | None = Field(default=None, max_length=255)
+
+
+class LineItemOut(BaseModel):
+    description: str
+    quantity: Quantity | None
+    unit_price: Money | None
+    amount: Money | None
+
+
+class InvoiceOut(BaseModel):
+    supplier_name: str | None
+    invoice_number: str | None
+    invoice_date: date | None
+    invoice_date_raw: str | None
+    currency: str | None
+    currency_raw: str | None
+    total: Money | None
+    tax_amount: Money | None
+    line_items: list[LineItemOut]
+
+
+class IssueOut(BaseModel):
+    code: str
+    field: str | None
+    message: str
+
+
+class CheckOut(BaseModel):
+    rule: str
+    passed: bool | None
+
+
+class TokensOut(BaseModel):
+    input_cache_hit: int
+    input_cache_miss: int
+    output: int
+
+
+class MetaOut(BaseModel):
+    source: Source
+    source_name: str | None
+    created_at: datetime
+    model: str
+    prompt_version: str
+    attempts: int
+    tokens: TokensOut
+    cost_usd: str  # 6 decimals
+    latency_ms: int
+    trace_id: str | None
+    trace_url: str | None
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    details: dict[str, str | int] | None
+    invoice_id: UUID | None
+
+
+class InvoiceResponse(BaseModel):
+    id: UUID
+    status: InvoiceStatus
+    rejection_reasons: list[IssueOut]
+    warnings: list[IssueOut]
+    invoice: InvoiceOut | None
+    checks: list[CheckOut]
+    meta: MetaOut
+    error: ErrorBody | None = None  # only for stored failed records (GET)
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorBody
+```
+
+`trace_url = f"{langfuse_ui_url}/project/{langfuse_project_id}/traces/{trace_id}"` when both ids are set, else `None`.
+
+Error handlers (`errors.py`):
+
+| Exception | HTTP | `code` | `message` |
+|---|---|---|---|
+| `RequestValidationError` | 422 | `invalid_input` | "Request body is invalid."; `details` = first error as `{"field": "<loc>", "reason": "<msg>"}` |
+| `InvalidInput` | 422 | `invalid_input` | the exception message (covers whitespace-only text) |
+| `ApiError(404)` | 404 | `not_found` | "Invoice not found." |
+| `ProcessedInvoice.status == FAILED` (in the route) | 502 | `extraction_failed` / `llm_unavailable` | from `ProcessedInvoice` |
+| any other `Exception` | 500 | `internal_error` | "Internal error." (traceback logged, not returned) |
+
+Health: `SELECT 1` (timeout 2 s) and `tracer.is_reachable()` (HTTP GET on the Langfuse health endpoint, path confirmed in the Langfuse docs in Phase 0, timeout 2 s, result cached 30 s). Response as in §4.2.6, with `"langfuse": "disabled"` when `LANGFUSE_HOST` is empty.
+
+#### 4.10.12 Observability
+
+**Tracer (`tracing.py`)**
+
+```python
+class Tracer:
+    def __init__(self, settings: Settings) -> None    # Langfuse SDK v4 client, or disabled when host/keys are empty
+    def is_reachable(self) -> bool
+    @contextmanager
+    def trace(self, name: str, *, metadata: dict[str, str], tags: list[str],
+              input: object | None = None) -> Iterator[TraceHandle]   # handle.update(output=, tags=) at the end
+    @contextmanager
+    def span(self, name: str, *, input: object | None = None) -> Iterator[SpanHandle]
+    @contextmanager
+    def generation(self, name: str, *, model: str, prompt_version: str,
+                   input: list[ChatMessage]) -> Iterator[GenerationHandle]
+        # around the LLM call, so its duration is real; handle.record(call, cost, error) or handle.fail(reason)
+    def flush(self) -> None
+
+def trace_url(settings: Settings, trace_id: str | None) -> str | None
+```
+
+Every method catches every SDK exception, logs one `langfuse_error` warning per request, and continues; disabled or failing, handles are no-ops and `trace_id` is `None`. SDK v4 calls (checked in the installed 4.18.0 source in Phase 6): every observation is `client.start_as_current_observation(name=, as_type="span" | "generation", input=, model=, version=)`, so children nest through the OpenTelemetry context; trace name, tags and metadata come from `propagate_attributes(trace_name=, tags=, metadata=)`, which applies to the active span and new children, so the status tag and invoice id are propagated at the end while the root span is still active; a generation is updated with `usage_details` (`input_cache_hit`, `input_cache_miss`, `output`; Langfuse sums every key containing "input", so no separate `input` total), `cost_details={"total": cost}`, `level` and `status_message`; the trace id is the observation's `trace_id`. Metadata values are strings of at most 200 characters. Trace content: §4.7.
+
+**Logging (`logging.py`)**: `configure_logging()` at startup; root logger, INFO, stdout, one JSON object per line with `ts`, `level`, `event` and event fields. Events: `invoice_processed` (`invoice_id`, `source`, `status`, `attempts`, `tokens`, `cost_usd`, `latency_ms`, `error_code`), `langfuse_error` (`operation`, `error`), `request_failed` (`path`, `error_code`). Never log invoice text, LLM content or keys.
+
+#### 4.10.13 Web UI (`app/web/`)
+
+Jinja2 with autoescape on. HTMX 2.0.11 from jsDelivr with its SRI hash; Tailwind 4.3.5 compiled into `/static/app.css` when the image is built, by the standalone CLI (D-016). No JavaScript other than HTMX. Light and dark mode via `prefers-color-scheme`; neutral palette, one accent colour.
+
+| Method | Path | Template | Notes |
+|---|---|---|---|
+| GET | `/` | `process.html` | `<label>`ed `<textarea name="text">`; `<select name="sample">` with `hx-get="/ui/samples"` (HTMX sends the value as `?sample=`), `hx-target="#invoice-text"`, `hx-swap="outerHTML"`; submit with `hx-post="/ui/process"`, `hx-target="#result"`, `hx-indicator`, `hx-disabled-elt` |
+| GET | `/ui/samples?sample={file}` | `partials/sample_textarea.html` | empty `sample` gives an empty textarea; otherwise `file` must match `^invoice_\d{2}\.txt$` and exist in `data/samples/invoices/`, else 404 |
+| POST | `/ui/process` | `partials/result_panel.html` | Form field `text`; `InvalidInput` → `partials/form_error.html` (200, `HX-Retarget: #form-error`, message beside the textarea; a result panel clears it out of band); `FAILED` → result panel in failed state |
+| GET | `/history` | `history.html`, or `partials/history_table.html` with the `HX-Request` header | Query `status`, `include_eval` (`on`), `offset`; filter form with `hx-get` and `hx-push-url="true"`; 50 per page |
+| GET | `/history/{invoice_id}` | `record.html` (includes `result_panel.html`) | 404 page when unknown |
+| GET | `/evaluation` | `evaluation.html` | Latest run, or the empty state |
+
+`result_panel.html`, in order: status badge (word + colour: accepted green, rejected red, failed grey); checklist from `checks` + `RULE_LABELS` (pass ✓, fail ✗, skipped –, reasons under each failed rule); warnings; two columns from `lg:` (original text in `<pre>`, extracted fields in a `<dl>`); line-items `<table>` with `<caption>` and `<th scope="col">`; meta row (cost, latency, model, prompt version, trace link in a new tab, record link).
+
+`evaluation.html`: per-field bars as `<div role="img" aria-label="total: 9 of 10">` with visible text "9/10 (90%)"; counters; misses table with one `<details>` per invoice.
+
+#### 4.10.14 Evaluation (`app/eval/`)
+
+**CLI**: `python -m app.eval [--replay]`; live mode uses `DeepSeekClient`, `--replay` uses `ReplayClient(tests/fixtures/llm_responses)`. Exit 0 when the run completes; 1 when the samples cannot be loaded or the database is unreachable. Makefile:
+
+```make
+eval:
+	$(COMPOSE) run --rm -e GIT_SHA=$$(git rev-parse --short HEAD 2>/dev/null || echo nogit) api python -m app.eval
+eval-replay:
+	$(COMPOSE) run --rm -e GIT_SHA=$$(git rev-parse --short HEAD 2>/dev/null || echo nogit) api python -m app.eval --replay
+```
+
+**Samples (`samples.py`)**
+
+```python
+class ExpectedLineItem(BaseModel): description: str; quantity: Decimal; unit_price: Decimal; amount: Decimal
+class ExpectedInvoice(BaseModel):
+    file: str; status: InvoiceStatus; rejection_reason: str | None
+    supplier_name: str | None; invoice_number: str | None; invoice_date: date | None
+    currency: str | None; total: Decimal | None; tax_amount: Decimal | None
+    line_items: list[ExpectedLineItem]
+
+@dataclass(frozen=True)
+class Sample:
+    file: str
+    text: str
+    expected: ExpectedInvoice
+
+def load_samples(samples_dir: Path = Path("data/samples")) -> list[Sample]   # sorted by file name
+```
+
+`expected.json` is read with `json.loads(..., parse_float=Decimal)`, files as UTF-8. Nothing in `data/samples/` is ever written.
+
+**Comparator (`compare.py`)**
+
+```python
+SCORED_FIELDS: tuple[str, ...] = ("supplier_name", "invoice_number", "invoice_date", "currency",
+                                  "total", "tax_amount", "line_items", "status")
+EXPECTED_CAUSES: dict[str, frozenset[str]] = {
+    "Line items plus tax do not add up to the stated total.": frozenset({"totals_mismatch"}),
+    "Invoice date is not a valid date.": frozenset({"invoice_date_invalid"}),
+    "Required field missing: invoice number.": frozenset({"missing_field:invoice_number"}),
+}
+
+@dataclass(frozen=True)
+class ActualInvoice:                    # built from ProcessedInvoice; invoice is None when FAILED
+    status: InvoiceStatus
+    invoice: NormalisedInvoice | None
+    reason_keys: frozenset[str]         # "totals_mismatch", "invoice_date_invalid", "missing_field:<field>"
+
+@dataclass(frozen=True)
+class FieldMiss:
+    field: str
+    expected: str
+    actual: str
+    stage: Literal["extraction", "code", "unknown"]
+
+@dataclass(frozen=True)
+class ItemComparison:
+    file: str
+    field_scores: dict[str, bool]
+    exact_match: bool
+    cause_match: bool | None            # None when expected accepted
+    false_accept: bool
+    false_reject: bool
+    extraction_failed: bool
+    misses: list[FieldMiss]
+
+def same_number(a: Decimal | None, b: Decimal | None) -> bool
+def same_text(a: str | None, b: str | None) -> bool
+def same_date(a: date | None, b: date | None) -> bool
+def same_line_items(expected: list[ExpectedLineItem], actual: list[LineItem]) -> bool
+def compare_item(sample: Sample, actual: ActualInvoice, raw: RawExtraction | None,
+                 as_written: RawExtraction | None) -> ItemComparison
+```
+
+- `same_number`: both `None`, or both present and equal after `quantize(Decimal("0.01"), ROUND_HALF_UP)`.
+- `same_text`: both `None`, or equal after trim and whitespace collapse, case kept; `None` never equals `""`.
+- `same_line_items`: same length; per index `same_text(description)` and `same_number` on `quantity`, `unit_price`, `amount`.
+- Reason key: `code` for `totals_mismatch` and `invoice_date_invalid`; `f"missing_field:{field}"` for `missing_field`. `cause_match = actual.reason_keys == EXPECTED_CAUSES[expected.rejection_reason]`; an unknown expected reason raises `KeyError` (the table is extended deliberately).
+- `false_accept` = expected `REJECTED` and actual `ACCEPTED`; `false_reject` = expected `ACCEPTED` and actual `REJECTED`.
+- `FAILED`: every scored field is a miss, `extraction_failed = True`, `cause_match = False` when expected rejected.
+- Stage of a miss: `unknown` when `as_written` or `raw` is missing; `extraction` when the raw field differs from the as-written field (`date_raw` for the date, `currency_raw` after trim for the currency, `same_number` for numbers, `same_text` for text, the whole list for `line_items`, any field for `status`); otherwise `code`.
+
+```python
+@dataclass(frozen=True)
+class ItemRun:
+    comparison: ItemComparison
+    invoice_id: UUID | None
+    cost_usd: Decimal
+    latency_ms: int
+    attempts: int
+    schema_failures: int                # calls whose output failed parsing (0, 1 or 2)
+
+@dataclass(frozen=True)
+class RunSummary:
+    items: int
+    field_correct: dict[str, int]
+    exact_matches: int
+    false_accepts: int
+    false_rejects: int
+    cause_matches: int
+    cause_total: int
+    cost_total_usd: Decimal
+    cost_mean_usd: Decimal
+    latency_p50_ms: int                 # median; lower middle for even counts
+    latency_max_ms: int
+    schema_failures: int
+    repair_retries: int                 # items with attempts == 2
+    extraction_failures: int
+
+def summarise(runs: list[ItemRun]) -> RunSummary
+```
+
+**Runner (`runner.py`, `langfuse_run.py`)**
+
+```python
+def run_eval(*, replay: bool, deps: PipelineDeps, samples: list[Sample]) -> EvalOutcome
+```
+
+1. `run_name = f"{llm_model}-{prompt_version}-{git_sha}"`, plus `-replay` in replay mode; create the `eval_runs` row.
+2. Load the as-written fixtures from `tests/fixtures/as_written/` when present (stage attribution).
+3. If `tracer.is_reachable()`: upsert dataset `invoice-samples-v0.1` (item id = `<dataset name>-<file stem>`, e.g. `invoice-samples-v0.1-invoice_01`, D-015; `input = {"file", "text"}`, `expected_output` = the expected entry plus `expected_causes`, `metadata = {"traps": [...]}` from the table below); run the experiment with task = `process_invoice(text, source=EVAL, source_name=file, eval_run_id=run_id)` and item evaluators built from `compare_item`. Exact SDK v4 functions confirmed in the Langfuse v4 docs at the start of Phase 5.
+4. Otherwise, or if the Langfuse run raises: log `langfuse_error`, run the same task and comparator in a plain sequential loop, `langfuse_status = "unreachable"`.
+5. `summarise`, `finish_eval_run` (all `eval_results` rows), print the report, `tracer.flush()`.
+
+Items run sequentially (concurrency 1) so latencies are comparable between runs.
+
+| File | Traps (dataset item metadata) |
+|---|---|
+| invoice_01 | `table_layout` |
+| invoice_02 | `numbered_list`, `currency_symbol_dollar`, `month_name_date`, `zero_tax` |
+| invoice_03 | `french_number_format`, `currency_symbol_DA`, `numeric_date_day_first` |
+| invoice_04 | `totals_off_by_100` |
+| invoice_05 | `negative_discount_line`, `month_name_date` |
+| invoice_06 | `one_line_invoice`, `currency_symbol_SR` |
+| invoice_07 | `invalid_date` |
+| invoice_08 | `one_line_invoice`, `currency_symbol_euro`, `dotted_date`, `zero_tax` |
+| invoice_09 | `missing_invoice_number` |
+| invoice_10 | `currency_symbol_US$`, `month_name_date` |
+
+**Langfuse scores**
+
+| Name | Level | Type | Value / comment |
+|---|---|---|---|
+| each of `SCORED_FIELDS` | item | BOOLEAN | 1 / 0; comment `"expected X, actual Y (stage)"` on a miss |
+| `exact_match` | item | BOOLEAN | 1 / 0 |
+| `cause_match` | item | BOOLEAN | only items expected rejected |
+| `false_accept`, `false_reject` | item | BOOLEAN | 1 / 0 |
+| `cost_usd`, `latency_ms` | item | NUMERIC | value |
+| `accuracy_<field>` (each scored field), `exact_match_rate`, `false_accepts`, `false_rejects`, `cause_match_rate`, `cost_mean_usd`, `latency_p50_ms` | run | NUMERIC | from `RunSummary` |
+
+Run metadata: model, prompt version, git sha, mode, the three prices. `langfuse_run_url` is built from `LANGFUSE_UI_URL`, `LANGFUSE_PROJECT_ID` and the ids the SDK returns, in the format the Langfuse UI shows (checked by hand in Phase 5); fallback: the dataset page.
+
+**Report (`report.py`)**: `rich.console.Console()` (honours `NO_COLOR`), no hardcoded ANSI. In order: header (run name, mode, model, prompt version, git sha, Langfuse status or the warning "Langfuse unreachable: run not recorded in Langfuse"); "Accuracy per field" (field, correct/10, percent, ✓ when ≥ 9/10 else ✗); "Decisions" (document exact match, status accuracy, false accepts in red when > 0, false rejects, cause match n/3); "Cost and latency" (cost mean and total in USD with 6 decimals and the note "peak prices, upper bound", latency p50 and max, schema failures, repair retries, extraction failures); "Misses" (file, field, expected, actual, stage, or "No misses."); the Langfuse run link when recorded.
+
+### 4.11 Test Plan
+
+| File | Covers | Phase |
+|---|---|---|
+| `tests/unit/test_intake.py` | BOM, line endings, empty, whitespace-only, too long | 2 |
+| `tests/unit/test_normalise_text.py` | trim, collapse, empty → None | 2 |
+| `tests/unit/test_dates.py` | every sample format; `31/02/2026` invalid; `29/02/2028` valid and `29/02/2027` invalid; `03/11/2026` → 2026-11-03; `12.11.2026`; `Oct 28, 2026`; `14 October 2026`; `3 novembre 2026`; `1er mars 2026`; 2-digit year invalid; free text invalid; None → MISSING | 2 |
+| `tests/unit/test_currency.py` | every key in `CURRENCY_MAP`; lower-case `sar`; surrounding spaces; unknown `£` → None | 2 |
+| `tests/unit/test_money.py` | `0.085` → `0.09` + `precision_lost`; `1068` → `1068.00` without warning; negative values | 2 |
+| `tests/unit/test_validation.py` | each rule pass / fail / skip; all failures reported together; exact messages; warnings never change status | 2 |
+| `tests/unit/test_samples_as_written.py` | for each sample: as-written fixture → normalise → validate → `compare_item` is true on every field; cause match for 04, 07, 09 | 2 |
+| `tests/unit/test_compare.py` | `same_number(Decimal("545.1"), Decimal("545.10"))`; `None` vs `""`; line count and order mismatch; FAILED item; false accept and reject flags; stage attribution; `summarise` p50 and means | 2 |
+| `tests/unit/test_extract.py` | scripted fake client: valid first; invalid then repaired (repair message contains the error); invalid twice → `ExtractionFailed`; blank → repair; `LLMClientError` → `LLMUnavailable`; extra key rejected | 3 |
+| `tests/unit/test_cost.py` | formula on known numbers; quantisation; summed usage | 3 |
+| `tests/unit/test_replay.py` | lookup by SHA-256; second call; missing fixture | 3 |
+| `tests/integration/test_api.py` | real database, replay or scripted client: 200 accepted; 200 rejected with reasons; 502 and a `failed` row; 422 for empty, whitespace, too long and extra field, with no row; 404; list filtered by status; GET by id equals the POST body | 4 |
+| `tests/integration/test_health.py` | 200 with the database; `langfuse` = `disabled` when unset | 4 |
+| `tests/integration/test_eval_replay.py` | `run_eval(replay=True)` with Langfuse disabled: 10 `eval_results` rows, report printed, exit 0 | 5 |
+
+Integration tests run `TRUNCATE eval_results, line_items, invoices, eval_runs` before each test, and run only in the container (`make test`), never from `make check`.
+
+### 4.12 Change Points (review-call changes)
+
+| Change | Files to touch, in order | Verify |
+|---|---|---|
+| New currency symbol | `normalise/currency.py` (`CURRENCY_MAP`), `tests/unit/test_currency.py` | `make check` |
+| New or changed validation rule | `validation/rules.py`, `validation/validate.py` (`RULES`, `RULE_LABELS`), `domain/models.py` (`ReasonCode` if new), `tests/unit/test_validation.py`, `eval/compare.py` `EXPECTED_CAUSES` only if expected causes change; a decision record in Appendix C | `make check`, `make eval` |
+| New warning | `validation/warnings.py`, `WARNING_RULES`, `WarningCode`, tests | `make check` |
+| New date format | `normalise/dates.py` pattern table, `tests/unit/test_dates.py` | `make check`, `make eval` |
+| New extracted field | `domain/models.py` (`RawExtraction`, `NormalisedInvoice`), new `prompts/extract_v2.md` + `PROMPT_VERSION=v2`, `normalise/invoice.py`, `db/init.sql` + local volume reset, `storage/tables.py`, `storage/repository.py`, `api/schemas.py`, `web/templates/partials/result_panel.html`, tests, as-written fixtures | `make check`, `make test`, `make eval` |
+| Prompt wording | new `prompts/extract_vN.md`, `PROMPT_VERSION` in `.env` and `.env.example` | `make eval`, compared with the previous run (§3.3) |
+| Model | `LLM_MODEL` and prices in `.env` | `make eval`, compared runs |
+| Input limit or timeouts | `.env` only | — |
+
+### 4.13 Corrections to Existing Files (applied in Phase 0)
+
+1. `pyproject.toml`: `langfuse>=3` → `langfuse>=4,<5` (D-006), then `uv lock`.
+2. `Makefile`: add `eval` and `eval-replay` (§4.10.14).
+3. `docker-compose.yml`: mount `./db/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro` on `db`; add `LLM_TIMEOUT_SECONDS`, `LLM_MAX_TOKENS`, `MAX_INVOICE_CHARS`, `LANGFUSE_UI_URL`, `LANGFUSE_PROJECT_ID`, `GIT_SHA` to `api.environment`.
+4. `.env.example`: the same new variables; `LLM_MODEL=deepseek-flash`.
 
 ---
 
@@ -764,7 +1717,7 @@ Recorded in `docs/DECISIONS.md` during Phase 1 (one short record each: context, 
 
 ### 5.1 Delivery Phases (within the 180-minute timebox)
 
-Each phase ends green: `make check` passes and `make up` gives healthy containers before the next starts. Commits only when the author asks, one atomic change per commit, conventional messages.
+Each phase ends green: `make check` passes and `make up` gives healthy containers before the next starts. Container checks run on the VM, not on local Docker (D-012): in every "done when" below, `make up` means a deploy of `dev` HEAD with the deploy skill procedure, `localhost:8090` is the VM's `127.0.0.1:8090` (or the SSH tunnel), and `make test` (`run --rm --build test`, D-014) / `make eval-replay` / `make eval` (`run --rm api ...`) run as the same `docker compose -p document-intake ...` command from the clone on the VM (`repo/`, D-013) with `shared/.env`. Commits only when the author asks, one atomic change per commit, conventional messages.
 
 | Phase | Name | Minutes | Cumulative |
 |---|---|---|---|
@@ -789,6 +1742,7 @@ Each phase ends green: `make check` passes and `make up` gives healthy container
   5. `app/config.py` (settings) and `app/main.py` with `GET /health` (database check; Langfuse check that never fails the endpoint).
   6. `db/init.sql` (empty schema placeholder) mounted into the `db` service's `/docker-entrypoint-initdb.d/`.
   7. Makefile: add `eval` and `eval-replay` targets (passing `GIT_SHA`).
+  8. Check every item in §4.13 is applied (compose environment and `init.sql` mount included).
 - **Output**: `app/main.py`, `app/config.py`, `db/init.sql`, updated `.env.example`, `pyproject.toml`, `uv.lock`, `Makefile`, `docker-compose.yml`; git repository with remote.
 - **Done when**: `make check` passes; `make up` then `docker compose -p document-intake ps` shows `api` and `db` healthy within 90 s; `curl -fsS http://localhost:8090/health` returns 200; `git check-ignore .env CLAUDE.local.md Cognivra_AIX_Practical_Test_AI_Native_Engineer_v0.1.pdf` prints all three.
 - **Dependencies**: Docker, `uv`, a filled `.env`.
@@ -797,13 +1751,13 @@ Each phase ends green: `make check` passes and `make up` gives healthy container
 
 - **Goal**: the build contract exists before any feature code, and the author has approved it.
 - **Steps**:
-  1. `docs/PRD.md` (this document) and `docs/QUESTIONS.md`; author review.
-  2. `docs/SPEC.md`: module contracts (function signatures, Pydantic models, reason and warning codes, error codes, table DDL, prompt rules, the change points of US-10).
-  3. `docs/DECISIONS.md`: D-001 to D-010.
-  4. `docs/NOTE.md` skeleton with the "Agent errors log" section; `docs/PROMPTS.md` with the prompts given so far.
-  5. Send the questions in `docs/QUESTIONS.md` to Cognivra (author's call).
-- **Output**: `docs/PRD.md`, `docs/QUESTIONS.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, `docs/NOTE.md`, `docs/PROMPTS.md`.
-- **Done when**: the author has approved PRD and SPEC; every brief requirement maps to a section and a phase (Appendix A); no `TBD` that the author did not mark unknown.
+  1. Requirements (sections 1 to 3), author review.
+  2. Technical specification and build contract (section 4, including §4.10 module contracts, §4.11 test plan, §4.12 change points).
+  3. Decision records D-001 to D-010 (Appendix C).
+  4. Open questions for Cognivra with working assumptions (Appendix D); sending them is the author's call.
+  5. Build loop prompt (`docs/LOOP_PROMPT.md`).
+- **Output**: `docs/PRD.md`, `docs/LOOP_PROMPT.md`.
+- **Done when**: the author has approved this PRD; every brief requirement maps to a section and a phase (Appendix A); no `TBD` that the author did not mark unknown.
 - **Dependencies**: Phase 0 (repository exists).
 
 #### Phase 2 — Deterministic core
@@ -818,13 +1772,13 @@ Each phase ends green: `make check` passes and `make up` gives healthy container
   6. Tests: (a) for each sample, as-written fixture → normalise → validate → compare with `expected.json`: all 8 fields, status and cause match; (b) unit tests per rule: `31/02/2026`, `29/02/2027` vs `29/02/2028`, `03/11/2026` day-first, `Oct 28, 2026`, every currency symbol in the map, unknown symbol, `ROUND_HALF_UP` on `0.085`, negative discount line, null tax, missing line amount, whitespace collapsing; (c) comparator unit tests.
 - **Output**: `app/domain/`, `app/normalise/`, `app/validation/`, `app/eval/compare.py`, `tests/unit/`, `tests/fixtures/as_written/`.
 - **Done when**: `make check` passes; the as-written test reports 10/10 on every scored field, status 10/10, cause match 3/3; no network access in unit tests.
-- **Dependencies**: Phase 1 (SPEC).
+- **Dependencies**: Phase 1 (this PRD, §4.10).
 
 #### Phase 3 — Extraction
 
 - **Goal**: a DeepSeek client that returns a schema-valid raw extraction, with one repair retry, usage and cost; tests never call the network.
 - **Steps**:
-  1. Verify in the DeepSeek docs and record in `docs/DECISIONS.md`: model id `deepseek-flash`, how to disable thinking mode, whether `temperature` is honoured, usage field names, peak prices and their column mapping.
+  1. Verify in the DeepSeek docs and record in D-007 and D-008 (Appendix C): model id `deepseek-flash`, how to disable thinking mode, whether `temperature` is honoured, usage field names, peak prices and their column mapping.
   2. `app/extraction/prompts/extract_v1.md`: transcription rules (section 3.1), the word "json", an output example built from an invented invoice (not from the samples).
   3. `app/extraction/client.py`: `openai` SDK with `base_url`, timeout, JSON mode, `max_tokens`, non-thinking; returns content, usage, latency, returned model.
   4. `app/extraction/extract.py`: parse into `RawExtraction`; repair retry; `ExtractionFailed` / `LLMUnavailable`.
@@ -918,7 +1872,7 @@ Each phase ends green: `make check` passes and `make up` gives healthy container
 | # | Risk | Likelihood | Impact | Mitigation | How we detect it |
 |---|---|---|---|---|---|
 | R-1 | LLM "fixes" a total, a date or a missing field (invents an invoice number, corrects 4539 to 4439, turns 31/02 into 28/02) | Medium | High (false accept) | Prompt forbids computing and filling; `date_raw` / `currency_raw` as written; code decides; trap invoices 04, 07, 09 in every eval | False-accept count; per-item `cause_match` score; raw output compared with as-written fixtures |
-| R-2 | Day-first assumption wrong for US-style `MM/DD` invoices | Medium (in real data) | High (wrong date, possibly valid-looking) | Rule is explicit, in one function, documented in QUESTIONS and DECISIONS; ambiguous formats never guessed | Question to Cognivra; v1.1 test set includes US-format invoices |
+| R-2 | Day-first assumption wrong for US-style `MM/DD` invoices | Medium (in real data) | High (wrong date, possibly valid-looking) | Rule is explicit, in one function, documented in Appendix D (Q1) and D-003; ambiguous formats never guessed | Question to Cognivra; v1.1 test set includes US-format invoices |
 | R-3 | Unknown currency symbol (`£`, `AED`, `د.إ`, `CHF`) | Medium | Medium (false reject) | Unknown → `null` → rejected with the symbol in the message; the map is one line per symbol | Rejections with `missing_field: currency` in History; eval misses |
 | R-4 | JSON or schema failures (blank content, truncated JSON, wrong types) | Low–Medium | Medium (502) | JSON mode, schema with `extra="forbid"`, `max_tokens`, one repair retry including the error | Schema-failure and retry counts in the report; `failed` rows |
 | R-5 | Prompt overfitted to the 10 samples | High | High (good score, poor production accuracy) | No sample content in the prompt; general rules; 10/10 not claimed as accuracy; v1.1 held-out set | Accuracy drop on new invoices; review of prompt diffs |
@@ -944,10 +1898,10 @@ Each phase ends green: `make check` passes and `make up` gives healthy container
 | T5 One command runs 10 samples, accuracy per field, cost per document | 3.4, 2.2 US-6 | 5 | `make eval` output |
 | T6 One command starts the service in containers | 2.2 US-8 | 0 | `make up`, health 200 |
 | S1 Repository link | 4.8 (private GitHub) | 0, 8 | Remote exists, reviewers invited |
-| S2 Spec written before the code | 5.1 Phase 1 | 1 | `docs/PRD.md`, `docs/SPEC.md` dated before feature code |
+| S2 Spec written before the code | 5.1 Phase 1 | 1 | `docs/PRD.md` (requirements and build contract) committed before feature code |
 | S3 Agent session history / prompts | 5.1 Phase 8 | 8 | `docs/PROMPTS.md`, redacted transcripts |
 | S4 Half-page note | 5.1 Phase 8, 5.2 v1.1 | 8 | `docs/NOTE.md` |
-| Review call: one small change live | 2.2 US-10 | 1 (SPEC change points) | Change made with `make check` green |
+| Review call: one small change live | 2.2 US-10 | 1 (§4.12 change points) | Change made with `make check` green |
 
 ## Appendix B — Decisions made while drafting (confirmed 2026-11-26)
 
@@ -961,3 +1915,166 @@ These were not covered by the discovery answers. The author confirmed all eight 
 6. **Change-acceptance rule** for prompt or model changes (section 3.3): false accepts 0, no field loses a point, status 10/10, every changed item explained.
 7. **Health endpoint**: 503 when the database is down, 200 with `"langfuse": "unreachable"` when only Langfuse is down (section 4.2.6).
 8. **UI routes** under `/ui/...` for HTMX fragments, `/history`, `/evaluation` (section 4.2.7).
+
+## Appendix C — Decision Records
+
+One record per decision: context, decision, consequences. New records are appended; a replaced decision keeps its record with status "Superseded by D-xxx". Facts confirmed in official docs during the build are added to the record they belong to.
+
+### D-001 — The LLM transcribes; code normalises, validates and decides
+
+- **Status**: Accepted, 2026-11-26
+- **Context**: The brief's acceptance rule is arithmetic (lines + tax = total), calendar logic (valid date) and presence checks. LLMs find fields in free text well and do exact arithmetic poorly, and they tend to "repair" what looks wrong. The three trap invoices (04 totals off by 100, 07 date 31/02/2026, 09 no invoice number) are exactly what an LLM is most likely to fix silently.
+- **Decision**: The LLM returns values as written: fields, number notation converted to plain decimals, `date_raw` and `currency_raw` exactly as written, `null` for anything absent. Python code parses dates, maps currencies, quantises money, applies the validation rules and decides `accepted` / `rejected`. No LLM in validation.
+- **Consequences**: Acceptance is exact, explainable, identical on every run, and unit-tested without an LLM. The prompt forbids computing and filling; the eval watches false accepts. The output carries `invoice_date_raw` and `currency_raw` alongside the normalised values.
+
+### D-002 — Line arithmetic is a warning, not a rejection
+
+- **Status**: Accepted, 2026-11-26
+- **Context**: A line can state `quantity × unit_price ≠ amount` (per-line rounding, pack prices, unit-price precision). The brief's rule is about the total; `README.txt` does not mention line arithmetic.
+- **Decision**: `quantity × unit_price` (quantised to 2 places) `≠ amount` is recorded as warning `line_arithmetic` and does not change the status. Acceptance uses the stated line amounts.
+- **Consequences**: No false rejects from per-line rounding. A wrong line amount still rejects the invoice when the total does not add up. The warning is visible in the UI and the API.
+
+### D-003 — Numeric dates are parsed day first
+
+- **Status**: Accepted, 2026-11-26 (open question Q1)
+- **Context**: `03/11/2026` is 3 November in day-first locales and 11 March in the US. `expected.json` reads `03/11/2026` as 2026-11-03 and `12.11.2026` as 2026-11-12.
+- **Decision**: Numeric dates with `/`, `.` or `-` and a 4-digit year are `DD MM YYYY`. ISO and month-name dates (English, French) are parsed as written. Anything else, including 2-digit years, is invalid and rejects the invoice. The LLM never reformats dates.
+- **Consequences**: Matches the samples. A US-style invoice would be misread (risk R-2); the rule lives in one function and one test file.
+
+### D-004 — HTTP status codes: rejected 200, bad input 422, failed extraction 502
+
+- **Status**: Accepted, 2026-11-26 (open question Q2)
+- **Context**: A rejected invoice is a normal business outcome; an error code would push clients to retry or alert.
+- **Decision**: Accepted and rejected → 200 with `status` and `rejection_reasons`. Invalid request → 422 `invalid_input` (nothing stored). No valid LLM output after the repair retry → 502 `extraction_failed`; LLM API unreachable → 502 `llm_unavailable`; both stored as `failed`. Unknown id → 404. Unexpected error → 500. One error shape for all non-2xx responses.
+- **Consequences**: Clients branch on `status` for business results and on the HTTP code for technical failures. FastAPI's default 422 body is replaced.
+
+### D-005 — Line items in their own table; raw LLM output in JSONB
+
+- **Status**: Accepted, 2026-11-26
+- **Context**: Line items could be a JSONB column (simpler) or a table (typed, queryable).
+- **Decision**: `line_items` table with typed `NUMERIC` columns, `position`, and a foreign key with `ON DELETE CASCADE`. The raw output of each LLM call is stored verbatim as JSONB on `invoices`.
+- **Consequences**: About 10 extra minutes; line-level queries and constraints are possible; the audit trail keeps exactly what the model returned.
+
+### D-006 — Langfuse Python SDK v4
+
+- **Status**: Accepted, 2026-11-26
+- **Context**: The Langfuse docs pair SDK v5 with server v4 but require self-hosted server ≥ 4.59.0; SDK v4 requires server ≥ 3.63.0. The VM runs Langfuse 4.56.0 in another project, which we must not modify.
+- **Decision**: Pin `langfuse>=4,<5`; use `dataset.run_experiment` and the SDK v4 observation APIs, verified in the docs before each phase that uses them.
+- **Consequences**: No change to shared infrastructure. No `experiment_url` helper (SDK v5); run links are built from the UI's URL format. Server ≥ 4.59.0 and SDK v5 are a v1.1 item.
+
+### D-007 — DeepSeek `deepseek-flash`, non-thinking, JSON mode, one repair retry
+
+- **Status**: Accepted, 2026-11-26
+- **Context**: The author chose DeepSeek-V4.1-Flash-1017. The DeepSeek pricing page lists it as the model version served by the API model name `deepseek-flash` (the legacy `deepseek-v4-flash` is routed to the same model). The model runs in thinking mode by default.
+- **Decision**: `LLM_MODEL=deepseek-flash`; thinking disabled; `response_format={"type": "json_object"}` with the word "json" and an example in the prompt; `max_tokens` set; `temperature=0` where honoured; exactly one repair retry including the validation error. The model string returned by the API is stored on every record.
+- **Consequences**: Fewer output tokens, lower latency and cost, more repeatable output.
+- **Facts checked 2026-11-27** (DeepSeek API reference "Create Chat Completion", guides "Thinking Mode" and "JSON Output", pricing page):
+  - Thinking is disabled with the request body field `thinking: {"type": "disabled"}`; with the OpenAI SDK it goes in `extra_body`. When the object is given, `type` takes precedence over `reasoning_effort` (`reasoning_effort="none"` would also disable it). Without either, thinking is on with effort `high`.
+  - `temperature` (0 to 2, default 1) "has no effect in thinking mode"; the docs do not restrict it in non-thinking mode, so `temperature=0` is sent. `top_p` is fixed at 1.0 in non-thinking mode (not sent). `presence_penalty` and `frequency_penalty` are deprecated and ignored (not sent).
+  - JSON mode: `response_format={"type": "json_object"}`, the word "json" and an example in the prompt, `max_tokens` set to avoid truncation (default 8K in non-thinking mode); `content` may be only whitespace with `finish_reason="stop"` (handled by the repair retry), and is cut off when `finish_reason="length"`. The docs do not tie JSON mode to a thinking mode; the first live call in Phase 3 confirms it in non-thinking mode.
+  - Usage fields: `prompt_cache_hit_tokens`, `prompt_cache_miss_tokens` (their sum is `prompt_tokens`), `completion_tokens`; `completion_tokens_details.reasoning_tokens` is for thinking mode and should be 0 or absent here.
+  - Response `model`: the docs' examples show `"deepseek-flash"`; the value actually returned is stored as `model_returned`.
+
+### D-008 — Cost uses peak prices
+
+- **Status**: Accepted, 2026-11-26
+- **Context**: DeepSeek prices `deepseek-flash` at peak rates (01:00–04:00 and 06:00–10:00 UTC, weekdays) and at half price off-peak. Peak prices read on 2026-11-26, per 1M tokens: input cache hit $0.006, input cache miss $0.30, output $1.20. Mapping re-checked 2026-11-27: rows "1M input tokens (cache hit)", "(cache miss)" and "1M output tokens", each with off-peak and peak sub-rows; `deepseek-flash` is the first of two model columns (flash: hit $0.003 / $0.006, miss $0.15 / $0.30, output $0.60 / $1.20 off-peak / peak; `deepseek-v4-pro` is higher on every row). The column order is read from the page's text order, consistent with the footnote that off-peak is half of peak.
+- **Decision**: Peak prices in `.env`; cost per document = cache-hit tokens × hit price + cache-miss tokens × miss price + output tokens × output price, summed over all calls, divided by 1,000,000. No time-of-day logic.
+- **Consequences**: Reported cost is an upper bound and the report says so. Prices change without code changes.
+
+### D-009 — Money as 2-decimal strings in the API
+
+- **Status**: Accepted, 2026-11-26
+- **Context**: Most clients read JSON numbers as binary floats, which breaks exact comparison of money.
+- **Decision**: `total`, `tax_amount`, `unit_price`, `amount` are strings with exactly 2 decimals; `quantity` is a decimal string as written; `cost_usd` has 6 decimals.
+- **Consequences**: No precision loss; clients parse strings into their decimal type.
+
+### D-010 — Eval results in Langfuse (primary) and PostgreSQL, from one comparator
+
+- **Status**: Accepted, 2026-11-26
+- **Context**: Langfuse is built for evaluation (datasets, expected output, per-item scores, run comparison, latency and cost per trace). The Evaluation page and the printed report must work when Langfuse is unreachable.
+- **Decision**: Each `make eval` is a Langfuse dataset run on `invoice-samples-v0.1` with one score per field per item and run-level scores, and is also stored in `eval_runs` / `eval_results`. `data/samples/expected.json` on disk is the only ground truth; the dataset is synced from it on every run. One comparator produces the report, the rows and the scores. If Langfuse is unreachable, the same task and comparator run in a plain loop.
+- **Consequences**: The three outputs cannot disagree. Langfuse is where runs are compared; PostgreSQL keeps the UI and the report independent of it.
+
+### D-011 — Langfuse reachability through `GET /api/public/health`
+
+- **Status**: Accepted, 2026-11-27 (fact checked in the Langfuse self-hosting docs, "Health and Readiness Check Endpoints")
+- **Context**: `/health` reports whether Langfuse is reachable without ever failing because of it (§4.2.6). The web container exposes `GET /api/public/health` (no authentication; 200 when the API is running, 503 otherwise; the database is checked only with `?failIfDatabaseUnavailable=true`) and `GET /api/public/ready` (500 during shutdown).
+- **Decision**: Probe `GET {LANGFUSE_HOST}/api/public/health` without the database flag, timeout 2 s, result cached 30 s. 200 → `"ok"`; any other status, timeout or connection error → `"unreachable"`; empty `LANGFUSE_HOST` → `"disabled"`.
+- **Consequences**: The probe needs no keys, so a wrong key pair still shows `"ok"`; key errors surface as `langfuse_error` warnings when tracing or eval calls the SDK.
+
+### D-012 — Container checks run on the VM
+
+- **Status**: Accepted, 2026-11-27 (author decision)
+- **Context**: The service runs on the shared VM; the author's machine does not run Docker. The "done when" checks were written for a local stack (`make up`, `make test`, `make eval` "local only"), and the deployment rules asked before every deploy.
+- **Decision**: Locally only `make check` runs. At the end of each phase (or when a step needs a running stack) the build loop deploys the committed `dev` HEAD to the VM with the deploy skill procedure, without asking each time, and runs the container checks there (health, `make test`, `make eval-replay`). A live `make eval` on the VM is still asked each time. Recorded in `.claude/rules/deployment.md` (standing approval).
+- **Consequences**: The VM runs `dev` builds between phases, so it is not a stable demo until a release from `main` is deployed. Replay eval writes `source = eval` rows to the VM database. Integration tests truncate tables before each test, so they must run against a separate test database on the same server, never the service database (set up in Phase 4, step 6). The volume is never deleted. A failed phase deploy rolls back to the last recorded release.
+
+### D-013 — Deploy from a git clone on the VM
+
+- **Status**: Accepted, 2026-11-27 (author decision)
+- **Context**: The first deploy procedure streamed `git archive HEAD` from the author's machine into `releases/<sha>/` directories with a `current` symlink. The author prefers the common flow: the repo cloned on the VM, deploys checked out there. The repo is private, so the VM needs its own read access to GitHub.
+- **Decision**: `/opt/document-intake-service/repo` is a git clone that fetches with a read-only deploy key scoped to this repo (`shared/deploy_key`, host keys pinned in `shared/known_hosts` from `gh api meta`). A deploy fetches and checks out one pushed commit, detached, then runs `docker compose ... up -d --build` from the clone. `DEPLOYED` keeps one line per deploy; rollback checks out the previous sha and rebuilds. No personal token or personal SSH key is stored on the VM.
+- **Consequences**: A deployed commit must be pushed first (phase-check deploys push `dev`, which `git-workflow.md` already allows). The deploy refuses to run when the clone's working tree is not clean, so files are never edited on the VM. Rollback rebuilds images instead of switching a symlink (slower, acceptable). The deploy key is revoked from the repository's Deploy keys settings on GitHub.
+
+### D-014 — Tests run in a separate `test` compose service
+
+- **Status**: Accepted, 2026-11-27 (author request)
+- **Context**: `make test` ran `pytest` in the `api` service. On the VM, `docker-compose.prod.yml` builds `api` with `INSTALL_DEV=false`, so pytest is not installed there and `make test` cannot run. Installing dev dependencies in the production image would undo the slim image.
+- **Decision**: A `test` service in `docker-compose.yml`, under the `test` profile, builds the same Dockerfile with `INSTALL_DEV=true` and runs `pytest`. Its `DATABASE_URL` points at `<POSTGRES_DB>_test` on the same `db` server, so tests can never touch the service database. It gets no LLM or Langfuse variables: tests never call them. `make test` is `docker compose run --rm --build test`; the production `api` image stays without dev dependencies.
+- **Consequences**: The `test` service never starts with `up` (profile). The `_test` database does not exist yet; Phase 4, step 6 creates it before the first integration test. The first `make test` on the VM builds a second image.
+
+### D-015 — Langfuse SDK v4 experiment API for the eval
+
+- **Status**: Accepted, 2026-11-27 (facts checked in the installed `langfuse` 4.18.0 source and the Langfuse docs)
+- **Context**: §4.10.14 left the exact SDK v4 calls for the dataset, the experiment and the scores to Phase 5.
+- **Facts**:
+  - Client: `Langfuse(public_key=..., secret_key=..., base_url=...)`.
+  - `get_dataset(name)` returns a `DatasetClient` (`id`, `project_id`, `items`) and raises `langfuse.api.NotFoundError` when the dataset does not exist. Whether `create_dataset` with an existing name updates or fails is not documented, so the eval calls `get_dataset` first and `create_dataset(name=, description=, metadata=)` only on `NotFoundError`.
+  - `create_dataset_item(dataset_name=, id=, input=, expected_output=, metadata=)`: items "are upserted on their id" (API reference).
+  - `DatasetClient.run_experiment(name=, run_name=, description=, task=, evaluators=, run_evaluators=, max_concurrency=, metadata=)` is the documented way to run over a hosted dataset. The task is called as `task(item=DatasetItem)`; item evaluators as `evaluator(input=, output=, expected_output=, metadata=)` and return `Evaluation(name=, value=, comment=, data_type=)`; their scores go on the item trace. Run evaluators get `item_results=` and their scores go on the dataset run.
+  - A task that raises is logged by the SDK and its item is dropped from the result; evaluator errors are logged and skipped. The SDK flushes at the end of the run.
+  - `ExperimentResult.dataset_run_id`; the SDK builds the run URL as `{base_url}/project/{project_id}/datasets/{dataset_id}/runs/{dataset_run_id}`. Our `base_url` is the in-container address, so `langfuse_run_url` uses the same path on `LANGFUSE_UI_URL`.
+- **Decision**:
+  - Item ids are `<dataset name>-<file stem>`, not the bare file name: ids are unique per project, and a later dataset version (`v0.2`) reusing the file names would otherwise upsert over the `v0.1` items.
+  - `max_concurrency=1`, so latencies compare between runs.
+  - The task never raises for a failed extraction; if an item is still missing from the result (a database error), that sample runs again in the plain loop.
+  - The `Tracer` owns the Langfuse client (created only when host and both keys are set) and the eval reuses it.
+- **Consequences**: Re-running the eval keeps one dataset with 10 items and adds one dataset run per eval run. Our Langfuse server (4.56.0) runs in v4 `events_only` mode: the public API answers 404 for reading dataset runs and scores (`get_dataset_run`, `datasets.get_runs`, `scores.get_many`), so runs and scores are checked in the Langfuse UI, not by the eval or the tests; writing them works. The dataset helpers changed between SDK v4 and v5; the pin `langfuse>=4,<5` (D-006) keeps these calls valid.
+
+### D-016 — UI assets: HTMX from a CDN, Tailwind compiled at build time
+
+- **Status**: Accepted, 2026-11-27 (author decision; versions checked on npm, htmx.org, tailwindcss.com and the GitHub release)
+- **Context**: §4.10.13 asked for HTMX and Tailwind from a CDN and no JavaScript other than HTMX. Tailwind v4 has no prebuilt stylesheet: its CDN build `@tailwindcss/browser` is a script that generates the styles in the browser, and its docs say it is "designed for development purposes only, and is not intended for production".
+- **Decision**:
+  - HTMX 2.0.11 (latest 2.x on npm) from `https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js` with the integrity hash published on htmx.org.
+  - Tailwind CSS 4.3.5 (released 2026-11-06) through the official standalone CLI, which needs no Node.js: a `css` stage in the Dockerfile downloads `tailwindcss-linux-x64` from the GitHub release with `ADD --checksum=sha256:e47695ce...84d6cc` (from the release's `sha256sums.txt`), compiles `app/web/styles/input.css` against the templates, and the runtime image gets only `app/web/static/app.css`.
+- **Consequences**: The only script in the pages is HTMX. The CSS exists only in the image (it is git-ignored), so locally the pages render unstyled and the tests do not depend on it. Changing a Tailwind class needs an image rebuild, which every deploy already does. The VM is x86_64; another architecture needs the matching binary and checksum.
+
+## Appendix D — Open Questions for Cognivra
+
+Questions the brief and the samples do not settle, each with the working assumption used until Cognivra answers. Answers are recorded under the question with their date, and the sections they affect are updated.
+
+| # | Question | Working assumption |
+|---|---|---|
+| Q1 | Numeric dates: day first or month first? (`03/11/2026`) | Day first (`DD/MM/YYYY`, `DD.MM.YYYY`), as `expected.json` reads it; ISO and month-name dates are unambiguous; US `MM/DD` would be misread (R-2). Follow-up: should the supplier's country decide in future? |
+| Q2 | HTTP status for a rejected invoice? | 200 with `status: "rejected"` and reasons; 422 for bad input; 502 for failed extraction (stored as `failed`) |
+| Q3 | "Line items add up to the total": with or without tax? (brief vs `README.txt`) | `README.txt` rule: `sum(line amounts) + tax_amount == total` |
+| Q4 | Exact equality or a tolerance? | Exact after quantising to 2 places; a 0.01 difference rejects |
+| Q5 | Invoice with no tax line? | `tax_amount` stays `null`, counts as 0 in the sum rule, warning `tax_missing`; not a required field |
+| Q6 | Line arithmetic `quantity × unit_price ≠ amount`? | Warning only (D-002) |
+| Q7 | Several failing rules on one invoice? | All are reported; cause match compares code sets; a written but impossible date gives "invalid date" only |
+| Q8 | Currency symbols beyond the samples? | Map in §4.4.1 N-7; unknown symbol → `null` → rejected with the symbol in the message; bare `$` = USD. Follow-up: which other currencies matter? |
+| Q9 | Money with more than 2 decimals (`0.085`)? | ROUND_HALF_UP to 2 places plus warning `precision_lost`; quantities kept as written |
+| Q10 | Credit notes and negative totals? | Out of scope; discounts are negative lines; a negative total follows the same rules |
+| Q11 | One invoice per text? | Yes; several invoices in one text are not detected |
+| Q12 | Languages? | English and French (French month names parsed); Arabic-language invoices not tested |
+| Q13 | Who consumes the output; what happens to a rejected invoice? | API (downstream system) and UI (AP clerk); rejected invoices stored and listed; resubmission creates a new record |
+| Q14 | Volume and latency? | ≤ 1,000 invoices/day; p50 ≤ 10 s, p95 ≤ 25 s; 30 s per LLM call |
+| Q15 | Duplicates? | Every submission stored, with `text_sha256`; supplier + number not checked |
+| Q16 | Where may real supplier invoices be processed? | DeepSeek for this test (invented data only); a self-hosted LLM behind an OpenAI-compatible endpoint in a real deployment |
+| Q17 | Retention of raw invoice text (database and Langfuse)? | Kept with no automatic deletion in this version; production period is Cognivra's decision |
+| Q18 | Input size limit? | ≤ 20,000 characters of UTF-8 text; larger or empty → 422 |
+| Q19 | Scoring details? | `line_items` correct only when count, order and every sub-field match; numbers at 2 dp; strings trimmed and whitespace-collapsed, case kept; extraction failure = miss on every field |
+| Q20 | Is a held-out test set available? | No; results on the 10 samples only, every miss reviewed, prompt free of sample content; a larger set is the first v1.1 item |
+| Q21 | Review call setup? | Live change in our environment (screen share), same coding agent, shown with `make check` and an eval run |

@@ -1,0 +1,19 @@
+{
+  "file": "invoice_01.txt",
+  "text_sha256": "dd1bac8f86fb990708d1b32e2f211f511f592c0b21c5c61a277df39e2ac22f41",
+  "model": "deepseek-flash",
+  "prompt_version": "v1",
+  "recorded_at": "2026-11-27T12:52:58Z",
+  "calls": [
+    {
+      "content": "{\"supplier_name\": \"Example Stationery Co.\", \"invoice_number\": \"INV-2026-0142\", \"date_raw\": \"2026-10-05\", \"currency_raw\": \"SAR\", \"total\": \"1842.30\", \"tax_amount\": \"240.30\", \"line_items\": [{\"description\": \"A4 copy paper, box of 5 reams\", \"quantity\": \"12\", \"unit_price\": \"89.00\", \"amount\": \"1068.00\"}, {\"description\": \"Blue ballpoint pens, pack of 50\", \"quantity\": \"4\", \"unit_price\": \"37.50\", \"amount\": \"150.00\"}, {\"description\": \"Desk organiser\", \"quantity\": \"6\", \"unit_price\": \"64.00\", \"amount\": \"384.00\"}]}",
+      "usage": {
+        "input_cache_hit": 0,
+        "input_cache_miss": 1142,
+        "output": 178
+      },
+      "model_returned": "deepseek-flash",
+      "latency_ms": 1820
+    }
+  ]
+}

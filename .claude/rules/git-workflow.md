@@ -6,7 +6,7 @@ Every finished piece of work is committed. Nothing reaches `main` except through
 
 | Branch | Role | Who writes to it |
 |---|---|---|
-| `main` | Reviewed, releasable history. Deploys come from here. | Only merged pull requests from `dev`. Never a direct commit or push. |
+| `main` | Reviewed, releasable history. Release deploys come from here (phase-check deploys of `dev` HEAD: see `deployment.md`). | Only merged pull requests from `dev`. Never a direct commit or push. |
 | `dev` | Integration branch. All work is committed here. | The agent and the user. |
 
 One-time setup (only if missing, and only with the user): initial commit on `main` (the repo has no commits yet, so the guard allows it), `git switch -c dev`, add the `origin` remote, push both branches. On GitHub, protect `main` (require a pull request) and use **merge commits** for `dev → main` pull requests, not squash, so `dev` can fast-forward after each merge.

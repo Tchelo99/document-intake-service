@@ -1,0 +1,13 @@
+{
+  "supplier_name": "Demo Fournitures SARL",
+  "invoice_number": "F-2026/0457",
+  "date_raw": "03/11/2026",
+  "currency_raw": "DA",
+  "total": "320824.00",
+  "tax_amount": "51224.00",
+  "line_items": [
+    {"description": "Chaise de bureau", "quantity": "8", "unit_price": "14500.00", "amount": "116000.00"},
+    {"description": "Bureau 140 cm", "quantity": "4", "unit_price": "32000.00", "amount": "128000.00"},
+    {"description": "Lampe de bureau", "quantity": "8", "unit_price": "3200.00", "amount": "25600.00"}
+  ]
+}
