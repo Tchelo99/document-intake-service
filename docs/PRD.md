@@ -758,6 +758,7 @@ Summary of the decisions; the full records (context, decision, consequences) are
 | D-008 | Cost computed with peak prices (upper bound) |
 | D-009 | Money serialised as 2-decimal strings in the API |
 | D-010 | Eval results stored in Langfuse (primary) and PostgreSQL (UI, offline fallback), from one comparator |
+| D-011 | Langfuse reachability uses `GET /api/public/health` (no auth, 200 = up) |
 
 ### 4.10 Build Contract
 
@@ -1974,6 +1975,13 @@ One record per decision: context, decision, consequences. New records are append
 - **Context**: Langfuse is built for evaluation (datasets, expected output, per-item scores, run comparison, latency and cost per trace). The Evaluation page and the printed report must work when Langfuse is unreachable.
 - **Decision**: Each `make eval` is a Langfuse dataset run on `invoice-samples-v0.1` with one score per field per item and run-level scores, and is also stored in `eval_runs` / `eval_results`. `data/samples/expected.json` on disk is the only ground truth; the dataset is synced from it on every run. One comparator produces the report, the rows and the scores. If Langfuse is unreachable, the same task and comparator run in a plain loop.
 - **Consequences**: The three outputs cannot disagree. Langfuse is where runs are compared; PostgreSQL keeps the UI and the report independent of it.
+
+### D-011 — Langfuse reachability through `GET /api/public/health`
+
+- **Status**: Accepted, 2026-11-27 (fact checked in the Langfuse self-hosting docs, "Health and Readiness Check Endpoints")
+- **Context**: `/health` reports whether Langfuse is reachable without ever failing because of it (§4.2.6). The web container exposes `GET /api/public/health` (no authentication; 200 when the API is running, 503 otherwise; the database is checked only with `?failIfDatabaseUnavailable=true`) and `GET /api/public/ready` (500 during shutdown).
+- **Decision**: Probe `GET {LANGFUSE_HOST}/api/public/health` without the database flag, timeout 2 s, result cached 30 s. 200 → `"ok"`; any other status, timeout or connection error → `"unreachable"`; empty `LANGFUSE_HOST` → `"disabled"`.
+- **Consequences**: The probe needs no keys, so a wrong key pair still shows `"ok"`; key errors surface as `langfuse_error` warnings when tracing or eval calls the SDK.
 
 ## Appendix D — Open Questions for Cognivra
 
