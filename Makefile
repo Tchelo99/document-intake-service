@@ -1,6 +1,7 @@
 COMPOSE := docker compose -p document-intake
+GIT_SHA := $$(git rev-parse --short HEAD 2>/dev/null || echo nogit)
 
-.PHONY: up down logs ps check lint format types unit test
+.PHONY: up down logs ps eval eval-replay check lint format types unit test
 
 up:
 	$(COMPOSE) up -d --build
@@ -13,6 +14,12 @@ logs:
 
 ps:
 	$(COMPOSE) ps
+
+eval:
+	$(COMPOSE) run --rm -e GIT_SHA=$(GIT_SHA) api python -m app.eval
+
+eval-replay:
+	$(COMPOSE) run --rm -e GIT_SHA=$(GIT_SHA) api python -m app.eval --replay
 
 check: lint types unit
 
