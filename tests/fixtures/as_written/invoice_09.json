@@ -1,0 +1,12 @@
+{
+  "supplier_name": "Demo Maintenance Co.",
+  "invoice_number": null,
+  "date_raw": "2026-11-16",
+  "currency_raw": "SAR",
+  "total": "2070.00",
+  "tax_amount": "270.00",
+  "line_items": [
+    {"description": "Air-conditioning service visit", "quantity": "6", "unit_price": "210.00", "amount": "1260.00"},
+    {"description": "Filter replacement", "quantity": "12", "unit_price": "45.00", "amount": "540.00"}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "supplier_name": "Example Stationery Co.",
+  "invoice_number": "INV-2026-0142",
+  "date_raw": "2026-10-05",
+  "currency_raw": "SAR",
+  "total": "1842.30",
+  "tax_amount": "240.30",
+  "line_items": [
+    {"description": "A4 copy paper, box of 5 reams", "quantity": "12", "unit_price": "89.00", "amount": "1068.00"},
+    {"description": "Blue ballpoint pens, pack of 50", "quantity": "4", "unit_price": "37.50", "amount": "150.00"},
+    {"description": "Desk organiser", "quantity": "6", "unit_price": "64.00", "amount": "384.00"}
+  ]
+}

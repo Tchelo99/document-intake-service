@@ -1,0 +1,13 @@
+{
+  "supplier_name": "Sample Cloud Hosting LLC",
+  "invoice_number": "SCH-88213",
+  "date_raw": "14 October 2026",
+  "currency_raw": "$",
+  "total": "545.10",
+  "tax_amount": "0.00",
+  "line_items": [
+    {"description": "Virtual server, 8 vCPU, monthly", "quantity": "3", "unit_price": "160.00", "amount": "480.00"},
+    {"description": "Object storage, per 100 GB", "quantity": "7", "unit_price": "2.30", "amount": "16.10"},
+    {"description": "Support plan, standard", "quantity": "1", "unit_price": "49.00", "amount": "49.00"}
+  ]
+}
