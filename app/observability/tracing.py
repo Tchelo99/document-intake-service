@@ -101,3 +101,10 @@ class Tracer:
 
     def flush(self) -> None:
         pass
+
+
+def trace_url(settings: Settings, trace_id: str | None) -> str | None:
+    if not trace_id or not settings.langfuse_project_id:
+        return None
+    base = settings.langfuse_ui_url.rstrip("/")
+    return f"{base}/project/{settings.langfuse_project_id}/traces/{trace_id}"

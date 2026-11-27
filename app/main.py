@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, Response, status
 from pydantic import BaseModel
 
+from app.api.errors import add_error_handlers
+from app.api.routes import router as invoices_router
 from app.config import get_settings
 from app.observability.tracing import LangfuseHealthProbe, LangfuseStatus
 from app.storage.db import database_is_reachable, get_engine
@@ -42,6 +44,8 @@ def health(
 def create_app() -> FastAPI:
     app = FastAPI(title="Document Intake Service")
     app.add_api_route("/health", health, methods=["GET"], response_model=HealthResponse)
+    app.include_router(invoices_router)
+    add_error_handlers(app)
     return app
 
 

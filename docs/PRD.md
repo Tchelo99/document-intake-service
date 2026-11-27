@@ -1352,15 +1352,15 @@ def save_invoice(session: Session, processed: ProcessedInvoice, raw_text: str,
                  raw_llm_outputs: list[LLMCall], eval_run_id: UUID | None) -> None
 def get_invoice(session: Session, invoice_id: UUID) -> ProcessedInvoice | None
 def get_raw_text(session: Session, invoice_id: UUID) -> str | None
-def list_invoices(session: Session, *, status: InvoiceStatus | None, include_eval: bool,
-                  limit: int, offset: int) -> list[InvoiceSummary]
+def list_invoices(session: Session, *, status: InvoiceStatus | None, source: Source | None,
+                  include_eval: bool, limit: int, offset: int) -> list[InvoiceSummary]
 def create_eval_run(session: Session, run: EvalRunStart) -> UUID
 def finish_eval_run(session: Session, run_id: UUID, summary: RunSummary,
                     results: list[ItemRun], langfuse_status: str, langfuse_run_url: str | None) -> None
 def latest_eval_run(session: Session) -> EvalRunView | None
 ```
 
-`InvoiceSummary`: `id, created_at, status, supplier_name, invoice_number, total, currency, invoice_date, source`. `EvalRunView`: the `eval_runs` row and its `eval_results`.
+`InvoiceSummary`: `id, created_at, status, supplier_name, invoice_number, total, currency, invoice_date, source`. `include_eval=False` hides `source = eval` records (History page); the JSON API passes `include_eval=True` and filters only by the `source` it is given. `InvoiceSummaryOut` (API) has the same fields, with `total` as a `Money` string. `EvalRunView`: the `eval_runs` row and its `eval_results`.
 
 #### 4.10.11 JSON API (`app/api/`)
 

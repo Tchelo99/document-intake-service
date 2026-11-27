@@ -154,6 +154,7 @@ def list_invoices(
     session: Session,
     *,
     status: InvoiceStatus | None,
+    source: Source | None,
     include_eval: bool,
     limit: int,
     offset: int,
@@ -161,6 +162,8 @@ def list_invoices(
     query = select(InvoiceRow).order_by(InvoiceRow.created_at.desc(), InvoiceRow.id)
     if status is not None:
         query = query.where(InvoiceRow.status == status.value)
+    if source is not None:
+        query = query.where(InvoiceRow.source == source.value)
     if not include_eval:
         query = query.where(InvoiceRow.source != Source.EVAL.value)
     rows = session.scalars(query.limit(limit).offset(offset))
