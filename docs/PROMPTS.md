@@ -222,3 +222,9 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
 4. ```
    add a make target for the bruno run
    ```
+
+5. `run make bruno against the VM` (health first, 9/9 requests, 13/13 tests, exit 0), then:
+
+   ```
+   commit and push
+   ```
