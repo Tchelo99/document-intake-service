@@ -1,12 +1,93 @@
 # document-intake-service
 
-Receives a supplier invoice as text, extracts its fields with an LLM, validates them in code, and stores the result (accepted or rejected, with reasons) in PostgreSQL.
+Takes a supplier invoice as plain text and returns its fields: supplier, invoice number, date, currency, total, tax and line items. An LLM (DeepSeek) reads the text; plain Python decides. Every invoice is stored in PostgreSQL, accepted or rejected with the reasons, and traced in Langfuse.
 
-## Run
+**The LLM reads, the code decides.** The model transcribes what the invoice says (dates and currency symbols exactly as written, numbers reformatted to plain decimals) and never computes, corrects or fills a value. Code parses the date, maps the currency to ISO 4217, rounds money to 2 places and runs the validation rules. An invoice is accepted only when the line items plus tax equal the total exactly, the date is a real date, and supplier, number, date, currency and total are present.
+
+## Run it
+
+Needs Docker with Compose, and a DeepSeek API key.
 
 ```bash
-cp .env.example .env    # fill in the values
-make up                 # api + db in Docker; http://localhost:8090
-make check              # lint, types, unit tests (local, via uv)
-make test               # full test suite in the container
+cp .env.example .env     # fill in LLM_API_KEY, the three LLM_PRICE_* values and a Postgres password
+make up                  # api + db; UI and API on http://localhost:8090
+make eval                # the 10 samples against the live LLM: accuracy per field, cost per document
 ```
+
+| Command | What it does |
+|---|---|
+| `make up` / `make down` | start / stop the `api` and `db` containers (`-p document-intake`) |
+| `make eval` | run the 10 samples through the live pipeline, print the report, store the run (and a Langfuse dataset run when reachable) |
+| `make eval-replay` | the same from recorded LLM answers in `tests/fixtures/llm_responses/`: no API cost, deterministic |
+| `make check` | ruff lint and format check, mypy (strict), unit tests (no network, no database) |
+| `make test` | all tests in a container with dev dependencies, against the `<POSTGRES_DB>_test` database |
+| `make logs` | API logs: one JSON line per event, never the invoice text |
+
+Langfuse is optional: with `LANGFUSE_HOST` empty or unreachable the service and the eval work the same, without traces.
+
+## Use it
+
+**UI** at `http://localhost:8090`: *Process* (paste text or load a sample, see the result beside the original), *History* (filter by status, open any stored record), *Evaluation* (the latest eval run).
+
+**API**:
+
+```bash
+curl -s -X POST http://localhost:8090/api/invoices \
+  -H 'Content-Type: application/json' \
+  -d '{"text": "Sample Print Works\nINVOICE PW-00731\n...", "source_name": "invoice_04.txt"}'
+```
+
+| Request | Response |
+|---|---|
+| `POST /api/invoices` `{"text", "source_name"?}` | `200` with `status` `accepted` or `rejected` (plus `rejection_reasons`), the fields, the validation checks, cost, latency and trace link; `422` for empty or too-long text; `502` when no valid extraction could be made (`extraction_failed`, `llm_unavailable`), stored as `failed` |
+| `GET /api/invoices?status=&source=&limit=&offset=` | stored records, newest first |
+| `GET /api/invoices/{id}` | one stored record, same body as the POST |
+| `GET /health` | database and Langfuse reachability |
+
+Money is returned as strings with 2 decimals (`"4539.00"`), never as floats. A rejected invoice is a business result (HTTP 200), not an error.
+
+## Results on the 10 samples
+
+Live run `deepseek-flash-v1-88c710b` (prompt `v1`):
+
+| | Result |
+|---|---|
+| Accuracy, each of the 8 scored fields | 10/10 |
+| Status, false accepts, false rejects | 10/10, 0, 0 |
+| Rejection cause (invoices 04, 07, 09) | 3/3 |
+| Cost per document | 0.000258 USD (DeepSeek peak prices, an upper bound) |
+| Latency per document | p50 1033 ms, max 1286 ms |
+
+Ten samples say little about harder invoices; the misses of a run are listed one by one in the report and on the Evaluation page.
+
+## How it works
+
+```
+text ─▶ intake ─▶ extract (LLM) ─▶ normalise ─▶ validate ─▶ persist ─▶ response
+        clean      values as        dates, ISO     rules from   raw text, LLM output,
+        text       written, JSON    currency,      the brief    result, tokens, cost,
+                   + 1 repair       Decimal 2dp                 trace id
+        └──────────── one Langfuse trace per invoice, one span per step ────────────┘
+```
+
+| Path | Role |
+|---|---|
+| `app/intake/` | input adapter (text today; a PDF adapter would go here) |
+| `app/extraction/` | versioned prompt (`prompts/extract_v1.md`), DeepSeek client, schema, one repair retry, replay client |
+| `app/normalise/`, `app/validation/` | pure functions: dates (day first), currency map, money; the acceptance rules and warnings |
+| `app/pipeline.py` | `process_invoice()`: the five steps, timing, cost, failure path |
+| `app/storage/`, `db/init.sql` | SQLAlchemy models and repository; the schema |
+| `app/api/`, `app/web/` | JSON routes; Jinja2 + HTMX pages (Tailwind compiled at image build) |
+| `app/eval/` | `python -m app.eval`: runner, comparator, report, Langfuse dataset run |
+| `app/observability/` | Langfuse tracer, cost formula, JSON logging |
+
+## Documents
+
+- [`docs/PRD.md`](docs/PRD.md): the spec written before the code, used as the build contract; decision records in Appendix C, open questions for Cognivra with our working assumptions in Appendix D.
+- [`docs/NOTE.md`](docs/NOTE.md): what the agent got wrong and how it was corrected, the eval and VM check logs, what we would do with two more days.
+- [`docs/PROMPTS.md`](docs/PROMPTS.md): the prompts given to the coding agent, in order.
+- [`docs/LOOP_PROMPT.md`](docs/LOOP_PROMPT.md): the build loop the agent followed, one PRD step per iteration.
+
+## Deployment
+
+The service runs with Docker Compose on a shared VM, from a git clone that checks out one pushed commit, with ports bound to `127.0.0.1` and reached through an SSH tunnel. The rules are in `.claude/rules/deployment.md` and the procedure in the `deploy` skill; connection details are kept out of the repository.
