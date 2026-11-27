@@ -1201,9 +1201,15 @@ class Prices:
     input_cache_miss_per_mtok: Decimal
     output_per_mtok: Decimal
 
+class HasUsage(Protocol):              # LLMCall satisfies it; keeps cost.py free of openai
+    @property
+    def usage(self) -> TokenUsage: ...
+
 def cost_usd(usage: TokenUsage, prices: Prices) -> Decimal
-def total_usage(calls: Sequence[LLMCall]) -> TokenUsage
+def total_usage(calls: Sequence[HasUsage]) -> TokenUsage
 ```
+
+`Prices.from_settings(settings)` reads the three `LLM_PRICE_*` values.
 
 `cost_usd = (hit × p_hit + miss × p_miss + out × p_out) / 1_000_000`, quantised to `Decimal("0.000001")` with `ROUND_HALF_UP`. Peak prices (D-008).
 
