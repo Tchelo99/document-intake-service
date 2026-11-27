@@ -15,6 +15,8 @@ REQUIRED_ENV = {
 
 @pytest.fixture
 def required_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for field in Settings.model_fields:
+        monkeypatch.delenv(field.upper(), raising=False)
     for name, value in REQUIRED_ENV.items():
         monkeypatch.setenv(name, value)
 
