@@ -232,7 +232,7 @@ make up        # docker compose up -d --build   (api + db; UI on http://localhos
 make down      # docker compose down
 make eval      # docker compose run --rm api python -m app.eval
 make check     # lint + types + tests: ruff check, ruff format --check, mypy, pytest
-make test      # docker compose run --rm api pytest
+make test      # docker compose run --rm --build test   (pytest in a dev-dependency image, test database)
 make logs      # docker compose logs -f api
 ```
 

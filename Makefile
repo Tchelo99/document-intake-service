@@ -38,4 +38,4 @@ unit:
 	uv run pytest tests/unit
 
 test:
-	$(COMPOSE) run --rm api pytest
+	$(COMPOSE) run --rm --build test

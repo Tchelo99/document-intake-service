@@ -760,6 +760,8 @@ Summary of the decisions; the full records (context, decision, consequences) are
 | D-010 | Eval results stored in Langfuse (primary) and PostgreSQL (UI, offline fallback), from one comparator |
 | D-011 | Langfuse reachability uses `GET /api/public/health` (no auth, 200 = up) |
 | D-012 | Container checks run on the VM; phase-check deploys of `dev` HEAD have standing approval |
+| D-013 | Deploys check out one pushed commit in a git clone on the VM (read-only deploy key) |
+| D-014 | Tests run in a `test` compose service built with dev dependencies, against `<POSTGRES_DB>_test` |
 
 ### 4.10 Build Contract
 
@@ -1704,7 +1706,7 @@ Integration tests run `TRUNCATE eval_results, line_items, invoices, eval_runs` b
 
 ### 5.1 Delivery Phases (within the 180-minute timebox)
 
-Each phase ends green: `make check` passes and `make up` gives healthy containers before the next starts. Container checks run on the VM, not on local Docker (D-012): in every "done when" below, `make up` means a deploy of `dev` HEAD with the deploy skill procedure, `localhost:8090` is the VM's `127.0.0.1:8090` (or the SSH tunnel), and `make test` / `make eval-replay` / `make eval` run as the same `docker compose -p document-intake ... run --rm api ...` command from the clone on the VM (`repo/`, D-013) with `shared/.env`. Commits only when the author asks, one atomic change per commit, conventional messages.
+Each phase ends green: `make check` passes and `make up` gives healthy containers before the next starts. Container checks run on the VM, not on local Docker (D-012): in every "done when" below, `make up` means a deploy of `dev` HEAD with the deploy skill procedure, `localhost:8090` is the VM's `127.0.0.1:8090` (or the SSH tunnel), and `make test` (`run --rm --build test`, D-014) / `make eval-replay` / `make eval` (`run --rm api ...`) run as the same `docker compose -p document-intake ...` command from the clone on the VM (`repo/`, D-013) with `shared/.env`. Commits only when the author asks, one atomic change per commit, conventional messages.
 
 | Phase | Name | Minutes | Cumulative |
 |---|---|---|---|
@@ -1997,6 +1999,13 @@ One record per decision: context, decision, consequences. New records are append
 - **Context**: The first deploy procedure streamed `git archive HEAD` from the author's machine into `releases/<sha>/` directories with a `current` symlink. The author prefers the common flow: the repo cloned on the VM, deploys checked out there. The repo is private, so the VM needs its own read access to GitHub.
 - **Decision**: `/opt/document-intake-service/repo` is a git clone that fetches with a read-only deploy key scoped to this repo (`shared/deploy_key`, host keys pinned in `shared/known_hosts` from `gh api meta`). A deploy fetches and checks out one pushed commit, detached, then runs `docker compose ... up -d --build` from the clone. `DEPLOYED` keeps one line per deploy; rollback checks out the previous sha and rebuilds. No personal token or personal SSH key is stored on the VM.
 - **Consequences**: A deployed commit must be pushed first (phase-check deploys push `dev`, which `git-workflow.md` already allows). The deploy refuses to run when the clone's working tree is not clean, so files are never edited on the VM. Rollback rebuilds images instead of switching a symlink (slower, acceptable). The deploy key is revoked from the repository's Deploy keys settings on GitHub.
+
+### D-014 — Tests run in a separate `test` compose service
+
+- **Status**: Accepted, 2026-11-27 (author request)
+- **Context**: `make test` ran `pytest` in the `api` service. On the VM, `docker-compose.prod.yml` builds `api` with `INSTALL_DEV=false`, so pytest is not installed there and `make test` cannot run. Installing dev dependencies in the production image would undo the slim image.
+- **Decision**: A `test` service in `docker-compose.yml`, under the `test` profile, builds the same Dockerfile with `INSTALL_DEV=true` and runs `pytest`. Its `DATABASE_URL` points at `<POSTGRES_DB>_test` on the same `db` server, so tests can never touch the service database. It gets no LLM or Langfuse variables: tests never call them. `make test` is `docker compose run --rm --build test`; the production `api` image stays without dev dependencies.
+- **Consequences**: The `test` service never starts with `up` (profile). The `_test` database does not exist yet; Phase 4, step 6 creates it before the first integration test. The first `make test` on the VM builds a second image.
 
 ## Appendix D — Open Questions for Cognivra
 

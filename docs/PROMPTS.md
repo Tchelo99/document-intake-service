@@ -35,3 +35,13 @@ yes, switch to clone with deploy key
 ```
 
 Recorded as PRD D-013; `.claude/rules/deployment.md` and the deploy skill updated.
+
+## 4. Tests on the VM (2026-11-27)
+
+After the agent reported that the production image has no pytest, so `make test` cannot run on the VM, the user:
+
+```
+fix the pytest issue on the vm now
+```
+
+Recorded as PRD D-014.
