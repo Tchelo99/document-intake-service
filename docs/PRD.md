@@ -2036,7 +2036,7 @@ One record per decision: context, decision, consequences. New records are append
   - `max_concurrency=1`, so latencies compare between runs.
   - The task never raises for a failed extraction; if an item is still missing from the result (a database error), that sample runs again in the plain loop.
   - The `Tracer` owns the Langfuse client (created only when host and both keys are set) and the eval reuses it.
-- **Consequences**: Re-running the eval keeps one dataset with 10 items and adds one dataset run per eval run. The dataset helpers changed between SDK v4 and v5; the pin `langfuse>=4,<5` (D-006) keeps these calls valid.
+- **Consequences**: Re-running the eval keeps one dataset with 10 items and adds one dataset run per eval run. Our Langfuse server (4.56.0) runs in v4 `events_only` mode: the public API answers 404 for reading dataset runs and scores (`get_dataset_run`, `datasets.get_runs`, `scores.get_many`), so runs and scores are checked in the Langfuse UI, not by the eval or the tests; writing them works. The dataset helpers changed between SDK v4 and v5; the pin `langfuse>=4,<5` (D-006) keeps these calls valid.
 
 ## Appendix D — Open Questions for Cognivra
 
