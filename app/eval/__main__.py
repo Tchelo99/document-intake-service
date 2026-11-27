@@ -7,7 +7,8 @@ from dataclasses import replace
 from rich.console import Console
 
 from app.dependencies import get_pipeline_deps
-from app.eval.runner import EvalOutcome, run_eval
+from app.eval.report import render_report
+from app.eval.runner import run_eval
 from app.eval.samples import load_samples
 from app.extraction.replay import ReplayClient
 from app.storage.db import database_is_reachable, get_engine
@@ -35,19 +36,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.replay:
         deps = replace(deps, llm=ReplayClient())
 
-    print_summary(console, run_eval(replay=args.replay, deps=deps, samples=samples))
+    render_report(console, run_eval(replay=args.replay, deps=deps, samples=samples))
     return 0
-
-
-def print_summary(console: Console, outcome: EvalOutcome) -> None:
-    summary = outcome.summary
-    console.print(f"Run {outcome.run_name} ({outcome.mode})", markup=False)
-    console.print(
-        f"Exact match {summary.exact_matches}/{summary.items}, "
-        f"false accepts {summary.false_accepts}, false rejects {summary.false_rejects}, "
-        f"cost {summary.cost_total_usd:.6f} USD",
-        markup=False,
-    )
 
 
 if __name__ == "__main__":
