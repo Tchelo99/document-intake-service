@@ -1235,7 +1235,7 @@ Steps, each inside a tracer span of the same name:
    - `LLMUnavailable` → `FAILED`, `error_code="llm_unavailable"`, message "The LLM API could not be reached.", details `{"reason": ...}`; go to step 5.
 3. `normalise`: `normalise_invoice(raw)`.
 4. `validate`: `validate(invoice, warnings)`.
-5. `persist`: one transaction writes the `invoices` row and its `line_items` rows. Tokens and cost are summed over all calls; `latency_ms` is wall time from step 1 to the end of step 5 (`time.perf_counter`); `llm_latency_ms` is the sum of call latencies.
+5. `persist`: one transaction writes the `invoices` row and its `line_items` rows. Tokens and cost are summed over all calls; `latency_ms` is wall time from the start of step 1 to the database write in step 5 (`time.perf_counter`; the row stores it, so the commit itself is not counted); `llm_latency_ms` is the sum of call latencies.
 6. Return `ProcessedInvoice`; the trace gets output `{status, invoice_id}` and tags `status:<status>`, `source:<source>`.
 
 `process_invoice` never raises for `FAILED`; callers map `status == FAILED` to HTTP 502. A database error raises (API → 500).

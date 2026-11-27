@@ -1,8 +1,13 @@
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from decimal import Decimal
 from typing import Literal
 
 import httpx
+
+from app.config import Settings
+from app.extraction.client import ChatMessage, LLMCall
 
 LangfuseStatus = Literal["ok", "unreachable", "disabled"]
 
@@ -45,3 +50,54 @@ class LangfuseHealthProbe:
         except httpx.HTTPError:
             return "unreachable"
         return "ok" if response.status_code == httpx.codes.OK else "unreachable"
+
+
+class SpanHandle:
+    def set_output(self, output: object) -> None:
+        pass
+
+
+class TraceHandle:
+    trace_id: str | None = None
+
+    def update(self, *, output: dict[str, str], tags: list[str]) -> None:
+        pass
+
+
+class Tracer:
+    """One trace per document, one span per pipeline step (PRD §4.10.12).
+
+    This version is disabled: every handle is a no-op and trace_id is None.
+    """
+
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+
+    def is_reachable(self) -> bool:
+        return False
+
+    @contextmanager
+    def trace(
+        self, name: str, *, metadata: dict[str, str], tags: list[str]
+    ) -> Iterator[TraceHandle]:
+        yield TraceHandle()
+
+    @contextmanager
+    def span(self, name: str, *, input: object | None = None) -> Iterator[SpanHandle]:
+        yield SpanHandle()
+
+    def generation(
+        self,
+        name: str,
+        *,
+        model: str,
+        prompt_version: str,
+        input: list[ChatMessage],
+        call: LLMCall,
+        cost: Decimal,
+        error: str | None,
+    ) -> None:
+        pass
+
+    def flush(self) -> None:
+        pass
