@@ -204,3 +204,11 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
    ```
 
    The agent adds a Bruno collection in `bruno/` (every endpoint with docs and tests, accepted and rejected samples) and links it from the README.
+
+2. `run the bruno collection against the VM` (through the SSH tunnel: 9/9 requests, 13/13 tests), then:
+
+   ```
+   make health run first in the collection
+   ```
+
+   The Bruno CLI runs subfolders before root requests, so `health.bru` moves into a `health/` folder with `seq: 1`.
