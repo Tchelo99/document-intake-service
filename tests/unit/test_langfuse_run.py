@@ -26,7 +26,7 @@ from tests.unit.test_repository import processed
 
 def with_langfuse(**changes: object) -> Settings:
     values: dict[str, object] = {
-        "langfuse_host": "http://langfuse.test",
+        "langfuse_host": "http://127.0.0.1:9",
         "langfuse_public_key": "pk-test",
         "langfuse_secret_key": SecretStr("sk-test"),
         "langfuse_ui_url": "http://localhost:3001/",
@@ -38,7 +38,7 @@ def with_langfuse(**changes: object) -> Settings:
 
 def probe(status_code: int) -> LangfuseHealthProbe:
     transport = httpx.MockTransport(lambda request: httpx.Response(status_code))
-    return LangfuseHealthProbe("http://langfuse.test", transport=transport)
+    return LangfuseHealthProbe("http://127.0.0.1:9", transport=transport)
 
 
 def test_item_id_carries_the_dataset_name() -> None:

@@ -4,10 +4,10 @@
 
 All six brief requirements are delivered: a text API, LLM extraction, validation in code with rejections stored with their reasons, PostgreSQL, one command for the eval (accuracy per field, cost per document) and one for the containers. On top of that come the UI (Process, History, Evaluation), Langfuse traces, and a Langfuse dataset run per eval. Nothing in the cut order was cut. The live eval on the 10 samples scores 10/10 on every field with 0 false accepts, at about 0.00026 USD and 1 s per invoice.
 
-**What the agent got wrong, and how it was corrected.** The 12 entries are in the log below. They fall into three kinds:
+**What the agent got wrong, and how it was corrected.** The 13 entries are in the log below. They fall into three kinds:
 
 - **Unchecked assumptions about the environment.** It planned local Docker checks while the service runs on the VM, designed a deploy flow without asking how the author deploys, and ran pytest in a production image that has no dev dependencies. The author corrected all three; each became a decision record (D-012 to D-014).
-- **Breaking its own rules.** It twice wrote a `type: ignore` without asking, and once committed while `make check` was failing, because a pipe hid the exit code. These were caught before or right after commit. Checks now run with the exit code printed.
+- **Breaking its own rules.** It twice wrote a `type: ignore` without asking, and once committed while `make check` was failing, because a pipe hid the exit code. Its Langfuse test clients also sent DNS lookups for a fake host, although unit tests must stay off the network. The first three were caught before or right after commit, the lookups only in Phase 8. Checks now run with the exit code printed.
 - **Bugs only a real run could show.** Langfuse counted input tokens twice. On the UI, keyboard users could not get past the first sample, and the sample list logged console errors. All were found by reading the trace back on the VM and by a keyboard-only browser check, not by unit tests. That is why every phase ended with checks on the deployed stack.
 
 **Known gaps.**
@@ -43,6 +43,7 @@ One line per corrected mistake: what the agent did, why it was wrong, the fix.
 - 2026-11-27: sent the generation usage to Langfuse as `input` (total) plus `input_cache_hit` and `input_cache_miss`; Langfuse sums every key containing "input", so input usage showed 2236 instead of 1118. Found by reading the trace back on the VM. Fix: only the cache hit, cache miss and output keys.
 - 2026-11-27: wrote `# type: ignore[arg-type]` in the first UI tests to pass loosely typed helpers, the second time a suppression was written without asking. Fix: removed before running the checks; the helpers are typed `ProcessedInvoice`, so no suppression is needed.
 - 2026-11-27: set `hx-disabled-elt="this"` on the sample select, so the select was disabled during each sample request and keyboard users could not move past the first option with the arrow keys. Found in the keyboard-only browser check. Fix: the select stays enabled and uses `hx-sync="this:replace"`, so the last choice wins.
+- 2026-11-27: gave the Langfuse eval tests the host `http://langfuse.test`. The SDK keeps one client per public key, so the `test_tracing` spans later went to that host and every `make check` sent DNS lookups for it, against the rule that unit tests never touch the network. Found in Phase 8 from the exporter warnings in the `make check` output. Fix: every test client uses the closed loopback port `http://127.0.0.1:9`.
 
 ## Phase 3 live fixtures (2026-11-27)
 

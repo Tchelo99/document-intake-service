@@ -32,7 +32,7 @@ def deps_with_langfuse(
 ) -> PipelineDeps:
     langfuse_settings = settings.model_copy(
         update={
-            "langfuse_host": "http://langfuse.test",
+            "langfuse_host": "http://127.0.0.1:9",
             "langfuse_public_key": "pk-test",
             "langfuse_secret_key": SecretStr("sk-test"),
         }
