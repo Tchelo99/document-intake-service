@@ -30,9 +30,11 @@ If the working tree on the VM is not clean, stop and report: nobody edits files 
 ## 3. Start it
 
 ```bash
-$SSH "cd $REPO && docker compose -p document-intake --env-file $APP/shared/.env \
+$SSH "cd $REPO && GIT_SHA=$SHA docker compose -p document-intake --env-file $APP/shared/.env \
   -f docker-compose.yml -f docker-compose.prod.yml up -d --build --remove-orphans"
 ```
+
+`GIT_SHA` from the shell overrides the placeholder in `shared/.env`, so the API and eval run names report the deployed commit. Pass it the same way to every `run --rm api ...` check from the clone: `GIT_SHA=$(git -C $REPO rev-parse --short HEAD)`.
 
 ## 4. Verify
 
