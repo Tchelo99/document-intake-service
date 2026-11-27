@@ -16,11 +16,18 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.dependencies import get_pipeline_deps, get_session
 from app.domain.models import InvoiceStatus, Issue, ProcessedInvoice, Source
+from app.eval.compare import SCORED_FIELDS
 from app.eval.samples import SAMPLES_DIR
 from app.intake.text import InvalidInput
 from app.observability.tracing import trace_url
 from app.pipeline import PipelineDeps, process_invoice
-from app.storage.repository import get_invoice, get_raw_text, list_invoices
+from app.storage.repository import (
+    EvalRunView,
+    get_invoice,
+    get_raw_text,
+    latest_eval_run,
+    list_invoices,
+)
 from app.validation.validate import RULE_LABELS, RULE_OF_REASON
 
 WEB_DIR = Path(__file__).resolve().parent
@@ -226,5 +233,43 @@ def record_page(
             "result": result_view(processed, raw_text, settings),
             "back_query": back,
             "active": "history",
+        },
+    )
+
+
+@dataclass(frozen=True)
+class FieldBar:
+    field: str
+    correct: int
+    total: int
+
+    @property
+    def percent(self) -> int:
+        return round(100 * self.correct / self.total) if self.total else 0
+
+
+def field_bars(run: EvalRunView) -> list[FieldBar]:
+    return [
+        FieldBar(
+            field=name,
+            correct=run.field_accuracy.get(name, {}).get("correct", 0),
+            total=run.field_accuracy.get(name, {}).get("total", 0),
+        )
+        for name in SCORED_FIELDS
+    ]
+
+
+@router.get("/evaluation", response_class=HTMLResponse)
+def evaluation_page(
+    request: Request, session: Annotated[Session, Depends(get_session)]
+) -> HTMLResponse:
+    run = latest_eval_run(session)
+    return templates.TemplateResponse(
+        request,
+        "evaluation.html",
+        {
+            "run": run,
+            "bars": field_bars(run) if run else [],
+            "active": "evaluation",
         },
     )
