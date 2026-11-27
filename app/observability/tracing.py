@@ -82,7 +82,6 @@ class GenerationHandle(SpanHandle):
             lambda: span.update(
                 output=call.content,
                 usage_details={
-                    "input": usage.input_cache_hit + usage.input_cache_miss,
                     "input_cache_hit": usage.input_cache_hit,
                     "input_cache_miss": usage.input_cache_miss,
                     "output": usage.output,
