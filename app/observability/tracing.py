@@ -1,3 +1,4 @@
+import logging
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -5,6 +6,7 @@ from decimal import Decimal
 from typing import Literal
 
 import httpx
+from langfuse import Langfuse
 
 from app.config import Settings
 from app.extraction.client import ChatMessage, LLMCall
@@ -12,6 +14,8 @@ from app.extraction.client import ChatMessage, LLMCall
 LangfuseStatus = Literal["ok", "unreachable", "disabled"]
 
 HEALTH_PATH = "/api/public/health"
+
+logger = logging.getLogger(__name__)
 
 
 class LangfuseHealthProbe:
@@ -67,14 +71,28 @@ class TraceHandle:
 class Tracer:
     """One trace per document, one span per pipeline step (PRD §4.10.12).
 
-    This version is disabled: every handle is a no-op and trace_id is None.
+    Holds the Langfuse client, created only when host and both keys are set. Spans and
+    generations are still no-ops, so trace_id is None.
     """
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, probe: LangfuseHealthProbe | None = None) -> None:
         self._settings = settings
+        self._probe = probe or LangfuseHealthProbe(settings.langfuse_host)
+        self._client: Langfuse | None = None
+        secret_key = settings.langfuse_secret_key.get_secret_value()
+        if settings.langfuse_host and settings.langfuse_public_key and secret_key:
+            self._client = Langfuse(
+                public_key=settings.langfuse_public_key,
+                secret_key=secret_key,
+                base_url=settings.langfuse_host,
+            )
+
+    @property
+    def client(self) -> Langfuse | None:
+        return self._client
 
     def is_reachable(self) -> bool:
-        return False
+        return self._client is not None and self._probe.status() == "ok"
 
     @contextmanager
     def trace(
@@ -100,7 +118,12 @@ class Tracer:
         pass
 
     def flush(self) -> None:
-        pass
+        if self._client is None:
+            return
+        try:
+            self._client.flush()
+        except Exception as error:
+            logger.warning("langfuse_error", extra={"operation": "flush", "error": str(error)})
 
 
 def trace_url(settings: Settings, trace_id: str | None) -> str | None:

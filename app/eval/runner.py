@@ -1,5 +1,6 @@
 """Run the samples through the pipeline and score them (PRD §4.10.14)."""
 
+import logging
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from app.eval.compare import (
     compare_item,
     summarise,
 )
+from app.eval.langfuse_run import DATASET_NAME, run_langfuse_experiment
 from app.eval.samples import AS_WRITTEN_DIR, Sample, load_as_written
 from app.extraction.client import LLMCall
 from app.extraction.extract import SchemaError, parse_raw_extraction
@@ -22,7 +24,7 @@ from app.extraction.record import RecordingClient
 from app.pipeline import PipelineDeps, process_invoice
 from app.storage.repository import EvalItem, EvalRunStart, create_eval_run, finish_eval_run
 
-DATASET_NAME = "invoice-samples-v0.1"
+logger = logging.getLogger(__name__)
 LangfuseRunStatus = Literal["recorded", "unreachable"]
 
 
@@ -66,14 +68,33 @@ def run_eval(
         run_id = create_eval_run(session, start)
 
     as_written = load_as_written(as_written_dir) if as_written_dir.is_dir() else {}
-    items = [
-        evaluate_sample(sample, deps, run_id, as_written.get(sample.file)) for sample in samples
-    ]
-    summary = summarise([item.run for item in items])
+    done: dict[str, EvalItem] = {}
+
+    def evaluate(sample: Sample) -> EvalItem:
+        done[sample.file] = evaluate_sample(sample, deps, run_id, as_written.get(sample.file))
+        return done[sample.file]
+
     langfuse_status: LangfuseRunStatus = "unreachable"
+    langfuse_run_url = None
+    client = deps.tracer.client
+    if client is not None and deps.tracer.is_reachable():
+        try:
+            langfuse_run_url = run_langfuse_experiment(
+                client,
+                samples=samples,
+                settings=settings,
+                run_name=name,
+                mode=mode,
+                evaluate=evaluate,
+            )
+            langfuse_status = "recorded"
+        except Exception as error:
+            logger.warning("langfuse_error", extra={"operation": "experiment", "error": str(error)})
+    items = [done.get(sample.file) or evaluate(sample) for sample in samples]
+    summary = summarise([item.run for item in items])
 
     with deps.session_factory() as session, session.begin():
-        finish_eval_run(session, run_id, summary, items, langfuse_status, None)
+        finish_eval_run(session, run_id, summary, items, langfuse_status, langfuse_run_url)
     deps.tracer.flush()
     return EvalOutcome(
         run_id=run_id,
@@ -83,7 +104,7 @@ def run_eval(
         summary=summary,
         items=items,
         langfuse_status=langfuse_status,
-        langfuse_run_url=None,
+        langfuse_run_url=langfuse_run_url,
     )
 
 

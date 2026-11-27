@@ -762,6 +762,7 @@ Summary of the decisions; the full records (context, decision, consequences) are
 | D-012 | Container checks run on the VM; phase-check deploys of `dev` HEAD have standing approval |
 | D-013 | Deploys check out one pushed commit in a git clone on the VM (read-only deploy key) |
 | D-014 | Tests run in a `test` compose service built with dev dependencies, against `<POSTGRES_DB>_test` |
+| D-015 | Langfuse SDK v4 experiment API for the eval (facts checked in the SDK 4.18.0 source and docs), dataset item ids prefixed with the dataset name |
 
 ### 4.10 Build Contract
 
@@ -1631,7 +1632,7 @@ def run_eval(*, replay: bool, deps: PipelineDeps, samples: list[Sample]) -> Eval
 
 1. `run_name = f"{llm_model}-{prompt_version}-{git_sha}"`, plus `-replay` in replay mode; create the `eval_runs` row.
 2. Load the as-written fixtures from `tests/fixtures/as_written/` when present (stage attribution).
-3. If `tracer.is_reachable()`: upsert dataset `invoice-samples-v0.1` (item id = file name, `input = {"file", "text"}`, `expected_output` = the expected entry plus `expected_causes`, `metadata = {"traps": [...]}` from the table below); run the experiment with task = `process_invoice(text, source=EVAL, source_name=file, eval_run_id=run_id)` and item evaluators built from `compare_item`. Exact SDK v4 functions confirmed in the Langfuse v4 docs at the start of Phase 5.
+3. If `tracer.is_reachable()`: upsert dataset `invoice-samples-v0.1` (item id = `<dataset name>-<file stem>`, e.g. `invoice-samples-v0.1-invoice_01`, D-015; `input = {"file", "text"}`, `expected_output` = the expected entry plus `expected_causes`, `metadata = {"traps": [...]}` from the table below); run the experiment with task = `process_invoice(text, source=EVAL, source_name=file, eval_run_id=run_id)` and item evaluators built from `compare_item`. Exact SDK v4 functions confirmed in the Langfuse v4 docs at the start of Phase 5.
 4. Otherwise, or if the Langfuse run raises: log `langfuse_error`, run the same task and comparator in a plain sequential loop, `langfuse_status = "unreachable"`.
 5. `summarise`, `finish_eval_run` (all `eval_results` rows), print the report, `tracer.flush()`.
 
@@ -2018,6 +2019,24 @@ One record per decision: context, decision, consequences. New records are append
 - **Context**: `make test` ran `pytest` in the `api` service. On the VM, `docker-compose.prod.yml` builds `api` with `INSTALL_DEV=false`, so pytest is not installed there and `make test` cannot run. Installing dev dependencies in the production image would undo the slim image.
 - **Decision**: A `test` service in `docker-compose.yml`, under the `test` profile, builds the same Dockerfile with `INSTALL_DEV=true` and runs `pytest`. Its `DATABASE_URL` points at `<POSTGRES_DB>_test` on the same `db` server, so tests can never touch the service database. It gets no LLM or Langfuse variables: tests never call them. `make test` is `docker compose run --rm --build test`; the production `api` image stays without dev dependencies.
 - **Consequences**: The `test` service never starts with `up` (profile). The `_test` database does not exist yet; Phase 4, step 6 creates it before the first integration test. The first `make test` on the VM builds a second image.
+
+### D-015 — Langfuse SDK v4 experiment API for the eval
+
+- **Status**: Accepted, 2026-11-27 (facts checked in the installed `langfuse` 4.18.0 source and the Langfuse docs)
+- **Context**: §4.10.14 left the exact SDK v4 calls for the dataset, the experiment and the scores to Phase 5.
+- **Facts**:
+  - Client: `Langfuse(public_key=..., secret_key=..., base_url=...)`.
+  - `get_dataset(name)` returns a `DatasetClient` (`id`, `project_id`, `items`) and raises `langfuse.api.NotFoundError` when the dataset does not exist. Whether `create_dataset` with an existing name updates or fails is not documented, so the eval calls `get_dataset` first and `create_dataset(name=, description=, metadata=)` only on `NotFoundError`.
+  - `create_dataset_item(dataset_name=, id=, input=, expected_output=, metadata=)`: items "are upserted on their id" (API reference).
+  - `DatasetClient.run_experiment(name=, run_name=, description=, task=, evaluators=, run_evaluators=, max_concurrency=, metadata=)` is the documented way to run over a hosted dataset. The task is called as `task(item=DatasetItem)`; item evaluators as `evaluator(input=, output=, expected_output=, metadata=)` and return `Evaluation(name=, value=, comment=, data_type=)`; their scores go on the item trace. Run evaluators get `item_results=` and their scores go on the dataset run.
+  - A task that raises is logged by the SDK and its item is dropped from the result; evaluator errors are logged and skipped. The SDK flushes at the end of the run.
+  - `ExperimentResult.dataset_run_id`; the SDK builds the run URL as `{base_url}/project/{project_id}/datasets/{dataset_id}/runs/{dataset_run_id}`. Our `base_url` is the in-container address, so `langfuse_run_url` uses the same path on `LANGFUSE_UI_URL`.
+- **Decision**:
+  - Item ids are `<dataset name>-<file stem>`, not the bare file name: ids are unique per project, and a later dataset version (`v0.2`) reusing the file names would otherwise upsert over the `v0.1` items.
+  - `max_concurrency=1`, so latencies compare between runs.
+  - The task never raises for a failed extraction; if an item is still missing from the result (a database error), that sample runs again in the plain loop.
+  - The `Tracer` owns the Langfuse client (created only when host and both keys are set) and the eval reuses it.
+- **Consequences**: Re-running the eval keeps one dataset with 10 items and adds one dataset run per eval run. The dataset helpers changed between SDK v4 and v5; the pin `langfuse>=4,<5` (D-006) keeps these calls valid.
 
 ## Appendix D — Open Questions for Cognivra
 
