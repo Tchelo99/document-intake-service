@@ -1,7 +1,7 @@
 COMPOSE := docker compose -p document-intake
 GIT_SHA := $$(git rev-parse --short HEAD 2>/dev/null || echo nogit)
 
-.PHONY: up down logs ps eval eval-replay check lint format types unit test
+.PHONY: up down logs ps eval eval-replay check lint format types unit test bruno
 
 up:
 	$(COMPOSE) up -d --build
@@ -39,3 +39,6 @@ unit:
 
 test:
 	$(COMPOSE) run --rm --build test
+
+bruno:
+	cd bruno && bru run --env local -r

@@ -218,3 +218,7 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
    ```
    add the bruno run to the README
    ```
+
+4. ```
+   add a make target for the bruno run
+   ```

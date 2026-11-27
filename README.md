@@ -22,6 +22,7 @@ make eval                # the 10 samples against the live LLM: accuracy per fie
 | `make check` | ruff lint and format check, mypy (strict), unit tests (no network, no database) |
 | `make test` | all tests in a container with dev dependencies, against the `<POSTGRES_DB>_test` database |
 | `make logs` | API logs: one JSON line per event, never the invoice text |
+| `make bruno` | the Bruno collection against `http://localhost:8090` (needs the Bruno CLI; the four sample `POST`s call the LLM) |
 
 Langfuse is optional: with `LANGFUSE_HOST` empty or unreachable the service and the eval work the same, without traces.
 
@@ -49,9 +50,8 @@ Money is returned as strings with 2 decimals (`"4539.00"`), never as floats. A r
 **Bruno collection** in [`bruno/`](bruno/): every endpoint with documentation and tests, including one accepted and three rejected samples (04 totals, 07 date, 09 number), invalid input and an unknown id. Open the folder in [Bruno](https://www.usebruno.com/) and pick the `local` environment (`http://localhost:8090`), or run it with the [Bruno CLI](https://docs.usebruno.com/bru-cli/overview) (`npm install -g @usebruno/cli`):
 
 ```bash
-cd bruno
-bru run --env local -r                                   # whole collection, health first
-bru run --env local -r --reporter-json bruno-report.json # same, with a JSON report
+make bruno                                               # whole collection, health first
+cd bruno && bru run --env local -r --reporter-json bruno-report.json   # same, with a JSON report
 ```
 
 Against the VM, open the SSH tunnel to port 8090 first. The four `POST` samples call the LLM; the other requests cost nothing.
