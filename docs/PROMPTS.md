@@ -19,3 +19,19 @@ but,we are running our application on vm,not localy !
 ```
 
 Asked how the loop should run container checks, the user chose a standing approval for phase-check deploys of `dev` HEAD to the VM (PRD D-012, `.claude/rules/deployment.md`).
+
+## 3. Deploy from a clone on the VM (2026-11-27)
+
+Told that nothing was on the VM yet and that deploys stream `git archive` into release directories, the user:
+
+```
+we are doing then in the wrong way,we should clone the vm and deploy within the repo like what most people do
+```
+
+The agent laid out the cost (private repo, so the VM needs its own read access) and proposed a read-only deploy key. The user:
+
+```
+yes, switch to clone with deploy key
+```
+
+Recorded as PRD D-013; `.claude/rules/deployment.md` and the deploy skill updated.

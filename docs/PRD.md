@@ -1704,7 +1704,7 @@ Integration tests run `TRUNCATE eval_results, line_items, invoices, eval_runs` b
 
 ### 5.1 Delivery Phases (within the 180-minute timebox)
 
-Each phase ends green: `make check` passes and `make up` gives healthy containers before the next starts. Container checks run on the VM, not on local Docker (D-012): in every "done when" below, `make up` means a deploy of `dev` HEAD with the deploy skill procedure, `localhost:8090` is the VM's `127.0.0.1:8090` (or the SSH tunnel), and `make test` / `make eval-replay` / `make eval` run as the same `docker compose -p document-intake ... run --rm api ...` command from the release directory with `shared/.env`. Commits only when the author asks, one atomic change per commit, conventional messages.
+Each phase ends green: `make check` passes and `make up` gives healthy containers before the next starts. Container checks run on the VM, not on local Docker (D-012): in every "done when" below, `make up` means a deploy of `dev` HEAD with the deploy skill procedure, `localhost:8090` is the VM's `127.0.0.1:8090` (or the SSH tunnel), and `make test` / `make eval-replay` / `make eval` run as the same `docker compose -p document-intake ... run --rm api ...` command from the clone on the VM (`repo/`, D-013) with `shared/.env`. Commits only when the author asks, one atomic change per commit, conventional messages.
 
 | Phase | Name | Minutes | Cumulative |
 |---|---|---|---|
@@ -1990,6 +1990,13 @@ One record per decision: context, decision, consequences. New records are append
 - **Context**: The service runs on the shared VM; the author's machine does not run Docker. The "done when" checks were written for a local stack (`make up`, `make test`, `make eval` "local only"), and the deployment rules asked before every deploy.
 - **Decision**: Locally only `make check` runs. At the end of each phase (or when a step needs a running stack) the build loop deploys the committed `dev` HEAD to the VM with the deploy skill procedure, without asking each time, and runs the container checks there (health, `make test`, `make eval-replay`). A live `make eval` on the VM is still asked each time. Recorded in `.claude/rules/deployment.md` (standing approval).
 - **Consequences**: The VM runs `dev` builds between phases, so it is not a stable demo until a release from `main` is deployed. Replay eval writes `source = eval` rows to the VM database. Integration tests truncate tables before each test, so they must run against a separate test database on the same server, never the service database (set up in Phase 4, step 6). The volume is never deleted. A failed phase deploy rolls back to the last recorded release.
+
+### D-013 — Deploy from a git clone on the VM
+
+- **Status**: Accepted, 2026-11-27 (author decision)
+- **Context**: The first deploy procedure streamed `git archive HEAD` from the author's machine into `releases/<sha>/` directories with a `current` symlink. The author prefers the common flow: the repo cloned on the VM, deploys checked out there. The repo is private, so the VM needs its own read access to GitHub.
+- **Decision**: `/opt/document-intake-service/repo` is a git clone that fetches with a read-only deploy key scoped to this repo (`shared/deploy_key`, host keys pinned in `shared/known_hosts` from `gh api meta`). A deploy fetches and checks out one pushed commit, detached, then runs `docker compose ... up -d --build` from the clone. `DEPLOYED` keeps one line per deploy; rollback checks out the previous sha and rebuilds. No personal token or personal SSH key is stored on the VM.
+- **Consequences**: A deployed commit must be pushed first (phase-check deploys push `dev`, which `git-workflow.md` already allows). The deploy refuses to run when the clone's working tree is not clean, so files are never edited on the VM. Rollback rebuilds images instead of switching a symlink (slower, acceptable). The deploy key is revoked from the repository's Deploy keys settings on GitHub.
 
 ## Appendix D — Open Questions for Cognivra
 
