@@ -54,6 +54,9 @@ class FakeSession:
     def scalars(self, query: object) -> list[InvoiceRow]:
         return list(self._rows.values())
 
+    def scalar(self, query: object) -> str | None:
+        return next((row.raw_text for row in self._rows.values()), None)
+
 
 def make_app(settings: Settings, rows: list[InvoiceRow] | None = None) -> FastAPI:
     app = create_app()

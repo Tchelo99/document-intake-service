@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}History · Invoice intake{% endblock %}
+{% block content %}
+<section aria-labelledby="history-heading"
+         class="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+  <h1 id="history-heading" class="text-2xl font-semibold tracking-tight">History</h1>
+  <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Every processed invoice, newest first. Rejected and failed records are stored too.</p>
+
+  <form action="/history" method="get"
+        hx-get="/history" hx-target="#history-table" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change"
+        class="mt-6 flex flex-wrap items-end gap-6">
+    <div class="grid gap-1">
+      <label for="status" class="text-sm font-medium">Status</label>
+      <select id="status" name="status"
+              class="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-teal-600 dark:border-zinc-700 dark:bg-zinc-950">
+        <option value="">All</option>
+        {% for value in statuses %}
+        <option value="{{ value }}" {% if filter.status and filter.status.value == value %}selected{% endif %}>{{ value | capitalize }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex items-center gap-2 pb-2">
+      <input id="include_eval" name="include_eval" type="checkbox" value="on" {% if filter.include_eval %}checked{% endif %}
+             class="h-4 w-4 accent-teal-700">
+      <label for="include_eval" class="text-sm">Show eval records</label>
+    </div>
+    <noscript><button type="submit" class="rounded-md border px-3 py-2 text-sm">Apply</button></noscript>
+  </form>
+
+  {% include "partials/history_table.html" %}
+</section>
+{% endblock %}

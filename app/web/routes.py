@@ -5,18 +5,22 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlencode
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.dependencies import get_pipeline_deps
+from app.dependencies import get_pipeline_deps, get_session
 from app.domain.models import InvoiceStatus, Issue, ProcessedInvoice, Source
 from app.eval.samples import SAMPLES_DIR
 from app.intake.text import InvalidInput
 from app.observability.tracing import trace_url
 from app.pipeline import PipelineDeps, process_invoice
+from app.storage.repository import get_invoice, get_raw_text, list_invoices
 from app.validation.validate import RULE_LABELS, RULE_OF_REASON
 
 WEB_DIR = Path(__file__).resolve().parent
@@ -134,4 +138,93 @@ def process_form(
         request,
         "partials/result_panel.html",
         {"result": result_view(processed, text, settings), "failed": InvoiceStatus.FAILED},
+    )
+
+
+PAGE_SIZE = 50
+
+
+@dataclass(frozen=True)
+class HistoryFilter:
+    status: InvoiceStatus | None
+    include_eval: bool
+    offset: int
+
+    @classmethod
+    def from_query(cls, status: str, include_eval: str, offset: int) -> "HistoryFilter":
+        values = {item.value for item in InvoiceStatus}
+        return cls(
+            status=InvoiceStatus(status) if status in values else None,
+            include_eval=include_eval == "on",
+            offset=max(offset, 0),
+        )
+
+    def query(self, offset: int | None = None) -> str:
+        params: dict[str, str | int] = {}
+        if self.status is not None:
+            params["status"] = self.status.value
+        if self.include_eval:
+            params["include_eval"] = "on"
+        page_offset = self.offset if offset is None else offset
+        if page_offset:
+            params["offset"] = page_offset
+        return urlencode(params)
+
+
+@router.get("/history", response_class=HTMLResponse)
+def history_page(
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    status: str = "",
+    include_eval: str = "",
+    offset: int = 0,
+) -> HTMLResponse:
+    view = HistoryFilter.from_query(status, include_eval, offset)
+    rows = list_invoices(
+        session,
+        status=view.status,
+        source=None,
+        include_eval=view.include_eval,
+        limit=PAGE_SIZE + 1,
+        offset=view.offset,
+    )
+    context = {
+        "rows": rows[:PAGE_SIZE],
+        "filter": view,
+        "statuses": [item.value for item in InvoiceStatus],
+        "previous_query": view.query(max(view.offset - PAGE_SIZE, 0)) if view.offset else None,
+        "next_query": view.query(view.offset + PAGE_SIZE) if len(rows) > PAGE_SIZE else None,
+        "active": "history",
+    }
+    template = (
+        "partials/history_table.html" if request.headers.get("HX-Request") else "history.html"
+    )
+    return templates.TemplateResponse(request, template, context)
+
+
+@router.get("/history/{invoice_id}", response_class=HTMLResponse)
+def record_page(
+    request: Request,
+    invoice_id: UUID,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    status: str = "",
+    include_eval: str = "",
+    offset: int = 0,
+) -> HTMLResponse:
+    back = HistoryFilter.from_query(status, include_eval, offset).query()
+    processed = get_invoice(session, invoice_id)
+    raw_text = get_raw_text(session, invoice_id)
+    if processed is None or raw_text is None:
+        return templates.TemplateResponse(
+            request, "missing.html", {"what": "Invoice", "active": "history"}, status_code=404
+        )
+    return templates.TemplateResponse(
+        request,
+        "record.html",
+        {
+            "result": result_view(processed, raw_text, settings),
+            "back_query": back,
+            "active": "history",
+        },
     )
