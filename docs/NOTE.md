@@ -48,3 +48,10 @@ Run `deepseek-flash-v1-88c710b` (live, prompt `v1`, on the VM, recorded in Langf
 No misses, so there is nothing to attribute to extraction or code. The live cost is lower than the fixture recording (0.003184 USD) because the system prompt is now served from DeepSeek's prompt cache. Ten samples say little about harder invoices (PRD risks).
 
 Checks: `make eval-replay` prints the same table (latency then is pipeline time only, about 1 ms); with `LANGFUSE_HOST` pointed at a closed port the report still prints with the warning "Langfuse unreachable: run not recorded in Langfuse" and exits 0. Our Langfuse server runs in v4 `events_only` mode, so the run's items and scores can only be checked in the Langfuse UI (D-015); the dataset itself was read back with its 10 items.
+
+## Phase 6 tracing on the VM (2026-11-27)
+
+- `8ad94cb` deployed, healthy; `make test` 275 passed at `d468274` (the fix after it changes one usage key).
+- One `POST /api/invoices` (invoice_04, recorded LLM answers so no API cost) returned 200, `rejected`, a `trace_id` and a `trace_url`. Read back through the observations API: trace `invoice-intake` with `intake`, `extract`, generation `extract.call_1` (model `deepseek-flash`, version `v1`, input 1118 tokens of which 768 cache hit, output 135, cost 0.000272 USD), `normalise`, `validate`, `persist`; tags `source:api`, `status:rejected`; metadata `invoice_id`, `git_sha`, `prompt_version`, `source`.
+- With `LANGFUSE_HOST` on a closed port the same POST returned 200 with the same result; the SDK logged the failed span export. The response still carries a `trace_url`, which then points to a trace that was never stored; the health endpoint shows Langfuse unreachable in that case.
+- The trace endpoint itself (`GET /api/public/traces/{id}`) is unavailable in the server's `events_only` mode; the observations endpoint works with `fields=core,basic,usage,...`.
