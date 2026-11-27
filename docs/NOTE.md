@@ -21,3 +21,10 @@ Recorded with `deepseek-flash`, prompt `v1`, non-thinking mode, temperature 0: 1
 - Differences between the LLM fixtures and the hand-written as-written fixtures: **none**. All 10 raw extractions are field-for-field identical (dates and currencies as written, e.g. invoice_03 `currency_raw: "DA"`, `total: "320824.00"`; invoice_07 `date_raw: "31/02/2026"`; invoice_09 `invoice_number: null`).
 - Through the code side (normalise, validate, compare): 10/10 exact match, status 10/10, causes 3/3, no warnings.
 - Cost at peak prices: 0.003184 USD for the 10 (0.000212 to 0.000556 per document). Latency 802 to 1820 ms per call.
+
+## Phase 4 on the VM (2026-11-27)
+
+- `d5cd6cf` deployed; `api` and `db` healthy, `/health` reports database and Langfuse ok.
+- The VM database volume was created in Phase 0, before the tables existed, and Postgres runs `db/init.sql` only on an empty volume. With the author's approval the script was applied once by hand (`psql -v ON_ERROR_STOP=1 -f -`, 0 tables and no data before). A later schema change needs the same, or a migration tool (out of scope).
+- `make test` on the VM: 239 passed (227 unit, 12 integration against `intake_test`, created by the test fixture).
+- Live check: `POST /api/invoices` with invoice_04 returned `rejected` with `totals_mismatch` (one DeepSeek call, 0.000234 USD, 1292 ms); the row is in `invoices`.

@@ -59,3 +59,13 @@ and, when asked again whether to record the 10 live fixtures:
 ```
 Record fixtures now
 ```
+
+## 6. Phase 4 (2026-11-27)
+
+After the Phase 3 checkpoint, asked whether to restart the loop for Phase 4:
+
+```
+Start Phase 4
+```
+
+Before the Phase 4 deploy the agent asked two questions. The answers: commit the `.env.example` header removal (an uncommitted edit that blocked the clean-tree deploy check), and "Yes, apply it" to running `db/init.sql` once by hand against the existing VM database, which Postgres had initialised before the tables existed.
