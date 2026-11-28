@@ -1,3 +1,11 @@
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{apiToken}}
+}
+
 docs {
   # document-intake-service API
 
@@ -5,13 +13,21 @@ docs {
 
   ## Environments
 
-  - `local`: `http://localhost:8090`, the API through the SSH tunnel to the VM (see README) or a local `make up`.
+  - `local`: `http://localhost:8090`, a local `make up` or the API through the SSH tunnel to the VM (see README).
+  - `vm`: `http://157.173.113.252:8090`, the public deployment on the shared VM.
+
+  ## Authentication
+
+  Every request but `GET /health` carries `Authorization: Bearer {{apiToken}}`. Set `apiToken` on the environment (it is a Bruno **secret** variable, kept out of `.env` files). The token to use for the `vm` environment is in the repo's README or supplied by the maintainer; the `local` environment needs it only when `API_BEARER_TOKEN` is set on your `make up`.
+
+  Missing or wrong token returns `401 unauthorized` with `WWW-Authenticate: Bearer`.
 
   ## Status codes
 
   | Code | Meaning |
   |---|---|
   | 200 | processed; `status` is `accepted` or `rejected` (with `rejection_reasons`). A rejected invoice is a business result, not an error |
+  | 401 | `unauthorized`: missing or invalid bearer token |
   | 404 | `not_found`: no stored invoice with that id |
   | 422 | `invalid_input`: body invalid, text empty or too long. Nothing is stored |
   | 502 | `extraction_failed` or `llm_unavailable`: no valid extraction; stored with status `failed` |
@@ -29,5 +45,5 @@ docs {
 
   Run `Process accepted invoice` first: it stores the new id in the `invoiceId` runtime variable used by `Get invoice by id`.
 
-  CLI: `bru run --env local` from this folder (Bruno CLI, `@usebruno/cli`).
+  CLI: `bru run --env local` (or `--env vm`) from this folder (Bruno CLI, `@usebruno/cli`). Set the token on the command line with `--env-var apiToken=<token>`.
 }

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.api.auth import require_bearer
 from app.api.errors import error_response, not_found
 from app.api.schemas import (
     ErrorResponse,
@@ -21,9 +22,10 @@ from app.domain.models import InvoiceStatus, Source
 from app.pipeline import PipelineDeps, process_invoice
 from app.storage.repository import get_invoice, list_invoices
 
-router = APIRouter(prefix="/api/invoices")
+router = APIRouter(prefix="/api/invoices", dependencies=[Depends(require_bearer)])
 
 FAILED_RESPONSES: dict[int | str, dict[str, object]] = {
+    401: {"model": ErrorResponse},
     422: {"model": ErrorResponse},
     502: {"model": ErrorResponse},
 }

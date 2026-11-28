@@ -228,3 +228,19 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
    ```
    commit and push
    ```
+
+## Session 6: Public exposure
+
+1. `what the base url for the dev api`, then `i mean try the api from my pc, to the endpoint that's deployed on the vm` — the agent opens the SSH tunnel and calls `/health`, `/api/invoices` and the invalid-input case.
+
+2. `just give me the url` — reminds the reviewer the VM API is reachable at `http://localhost:8090` only through the tunnel.
+
+3. `i opened bruno and want the url withouut needing the ssh, since the url will be shared with those who see the repo and test it` — the agent lays out three paths (bare IP, domain through Caddy, Cloudflared) and the auth options.
+
+4. `expose it pubicly, and update the deploy policy, it's just a test, it's not a prod case, no need to ssh`, then `bare IP with static bearer token` — the agent:
+   - adds a static bearer-token dependency (`app/api/auth.py`, constant-time compare), applied to `/api/*` and `POST /ui/process`; `GET /health` and the UI GET pages stay open;
+   - overrides the VM bind to `0.0.0.0:${API_HOST_PORT:-8090}` in `docker-compose.prod.yml`;
+   - adds `API_BEARER_TOKEN` to settings and `.env.example`;
+   - updates Bruno (collection-level bearer auth from the `apiToken` secret var, new `vm` environment on `http://157.173.113.252:8090`);
+   - updates deployment rules, the PRD (new D-017), the README;
+   - adds integration tests for 401 and 200 on the protected routes.

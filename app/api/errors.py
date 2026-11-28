@@ -17,6 +17,7 @@ class ApiError(Exception):
         self.status_code = status_code
         self.code = code
         self.message = message
+        self.headers: dict[str, str] | None = None
 
 
 def not_found() -> ApiError:
@@ -29,11 +30,14 @@ def error_response(
     message: str,
     details: dict[str, str | int] | None = None,
     invoice_id: UUID | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     body = ErrorResponse(
         error=ErrorBody(code=code, message=message, details=details, invoice_id=invoice_id)
     )
-    return JSONResponse(status_code=status_code, content=body.model_dump(mode="json"))
+    return JSONResponse(
+        status_code=status_code, content=body.model_dump(mode="json"), headers=headers
+    )
 
 
 def add_error_handlers(app: FastAPI) -> None:
@@ -53,7 +57,7 @@ def add_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(ApiError)
     async def api_error(request: Request, error: ApiError) -> JSONResponse:
-        return error_response(error.status_code, error.code, error.message)
+        return error_response(error.status_code, error.code, error.message, headers=error.headers)
 
     @app.exception_handler(Exception)
     async def internal_error(request: Request, error: Exception) -> JSONResponse:
