@@ -50,12 +50,14 @@ curl -s -X POST http://157.173.113.252:8090/api/invoices \
 
 Money is returned as strings with 2 decimals (`"4539.00"`), never as floats. A rejected invoice is a business result (HTTP 200), not an error.
 
-**Bruno collection** in [`bruno/`](bruno/): every endpoint with documentation and tests, including one accepted and three rejected samples (04 totals, 07 date, 09 number), invalid input and an unknown id. Open the folder in [Bruno](https://www.usebruno.com/) and pick the `local` or `vm` environment, or run it with the [Bruno CLI](https://docs.usebruno.com/bru-cli/overview) (`npm install -g @usebruno/cli`). The bearer token is a Bruno **secret variable** (`apiToken`) — set it on the environment (gear icon in Bruno) or pass it on the CLI, never commit it:
+**Bruno collection** in [`bruno/`](bruno/): every endpoint with documentation and tests, including one accepted and three rejected samples (04 totals, 07 date, 09 number), invalid input and an unknown id. Open the folder in [Bruno](https://www.usebruno.com/) and pick the `local` or `vm` environment, or run it with the [Bruno CLI](https://docs.usebruno.com/bru-cli/overview) (`npm install -g @usebruno/cli`).
+
+The bearer token is a Bruno **secret variable** (`apiToken`). To run from the CLI, copy `bruno/.env.example` to `bruno/.env` (git-ignored) and set `apiToken=<token>`; `make bruno` reads it and passes it to the CLI without writing it to any tracked file. From the Bruno app, set it under the environment's gear icon > Secret vars tab.
 
 ```bash
-make bruno                                                                   # local, whole collection
-cd bruno && bru run --env vm --env-var apiToken=$DIS_TOKEN -r                # against the public VM
-cd bruno && bru run --env vm --env-var apiToken=$DIS_TOKEN -r --reporter-json bruno-report.json
+make bruno                       # local, whole collection (no token needed when API_BEARER_TOKEN is empty)
+make bruno BRUNO_ENV=vm          # against the public VM, bearer taken from bruno/.env
+cd bruno && bru run --env vm -r --reporter-json bruno-report.json   # same, with a JSON report (apiToken from bruno/.env auto-loaded by make; for a direct call, pass --env-var apiToken=$TOKEN)
 ```
 
 The four `POST` samples call the LLM; the other requests cost nothing.

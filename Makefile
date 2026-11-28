@@ -40,5 +40,10 @@ unit:
 test:
 	$(COMPOSE) run --rm --build test
 
+BRUNO_ENV ?= local
+
+# Load any apiToken=... from bruno/.env (git-ignored) and pass it as a secret
+# env-var to the CLI. The .env file is not committed, so the token never
+# touches a tracked file. For a local run the token is empty and auth is off.
 bruno:
-	cd bruno && bru run --env local -r
+	cd bruno && bru run --env $(BRUNO_ENV) $$([ -f .env ] && grep -E '^apiToken=' .env | sed 's/^apiToken=\(.*\)/--env-var apiToken=\1/') -r
