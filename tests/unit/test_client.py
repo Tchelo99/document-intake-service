@@ -3,6 +3,7 @@ from collections.abc import Callable, Mapping
 
 import httpx2
 import pytest
+from pydantic import SecretStr
 
 from app.config import Settings
 from app.domain.models import TokenUsage
@@ -128,6 +129,23 @@ def test_timeout_becomes_client_error() -> None:
         client_with(handler).complete(build_messages("s", "u"))
 
     assert raised.value.reason == "timeout after 30 s"
+
+
+def test_missing_api_key_becomes_client_error_without_a_request() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise AssertionError("no request may be sent without an API key")
+
+    http_client = httpx2.Client(transport=httpx2.MockTransport(handler))
+    client = DeepSeekClient(
+        settings().model_copy(update={"llm_api_key": SecretStr("")}),
+        max_retries=0,
+        http_client=http_client,
+    )
+
+    with pytest.raises(LLMClientError) as raised:
+        client.complete(build_messages("s", "u"))
+
+    assert raised.value.reason == "LLM_API_KEY is not set"
 
 
 def test_connection_error_becomes_client_error() -> None:

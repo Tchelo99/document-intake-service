@@ -253,3 +253,5 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
    - `.env.example` ships the `deepseek-flash` peak prices (D-008) and an empty `LANGFUSE_HOST`, so settings load without edits;
    - the Tailwind stage runs on the build platform and picks the x64 or arm64 binary by checksum, so the image builds on Apple Silicon;
    - `make up` creates `.env` from `.env.example` when missing and waits until the services are healthy.
+
+3. `Test it on local docker desktop` — the agent works around a Docker Desktop start failure on this Windows build (Unix socket files left by earlier runs cannot be removed, so the run folders are moved aside), then runs `make up` from a fresh clone. Two more defects show up: the `db` healthcheck gives up during a slow first init (and passes too early, before `db/init.sql`), and a POST without `LLM_API_KEY` returns 500 instead of 502. Both fixed with a test or a re-run.
