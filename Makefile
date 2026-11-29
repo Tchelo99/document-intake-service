@@ -3,8 +3,13 @@ GIT_SHA := $$(git rev-parse --short HEAD 2>/dev/null || echo nogit)
 
 .PHONY: up down logs ps eval eval-replay check lint format types unit test bruno
 
-up:
-	$(COMPOSE) up -d --build
+up: .env
+	$(COMPOSE) up -d --build --wait
+	@port=$$(sed -n 's/^API_HOST_PORT=//p' .env); echo "UI and API on http://localhost:$${port:-8090}"
+
+.env:
+	cp .env.example .env
+	@echo "Created .env from .env.example. Set LLM_API_KEY in it to process invoices with the LLM."
 
 down:
 	$(COMPOSE) down

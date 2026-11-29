@@ -54,15 +54,22 @@ class DeepSeekClient:
         http_client: httpx2.Client | None = None,
     ) -> None:
         self._settings = settings
-        self._client = openai.OpenAI(
-            base_url=settings.llm_base_url,
-            api_key=settings.llm_api_key.get_secret_value(),
-            timeout=settings.llm_timeout_seconds,
-            max_retries=max_retries,
-            http_client=http_client,
+        api_key = settings.llm_api_key.get_secret_value()
+        self._client = (
+            openai.OpenAI(
+                base_url=settings.llm_base_url,
+                api_key=api_key,
+                timeout=settings.llm_timeout_seconds,
+                max_retries=max_retries,
+                http_client=http_client,
+            )
+            if api_key
+            else None
         )
 
     def complete(self, messages: list[ChatMessage]) -> LLMCall:
+        if self._client is None:
+            raise LLMClientError("LLM_API_KEY is not set")
         started = time.perf_counter()
         try:
             response = self._client.chat.completions.create(

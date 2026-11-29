@@ -1,8 +1,21 @@
 # syntax=docker/dockerfile:1
 FROM ghcr.io/astral-sh/uv:0.11.7 AS uv
 
-FROM python:3.12-slim AS css
-ADD --checksum=sha256:e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc --chmod=755     https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64     /usr/local/bin/tailwindcss
+# The CSS is the same on every platform, so this stage runs on the build host's
+# architecture and fetches the matching Tailwind binary (x64 or Apple Silicon).
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS css
+ARG BUILDARCH
+ARG TAILWIND_VERSION=v4.3.5
+RUN case "$BUILDARCH" in \
+        amd64) asset=tailwindcss-linux-x64; sha=e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc ;; \
+        arm64) asset=tailwindcss-linux-arm64; sha=ffcd0d21dbd7c605dc12743ff0c0b47debc963c86b399674084c1c8f2c96ecad ;; \
+        *) echo "unsupported build architecture: $BUILDARCH" >&2; exit 1 ;; \
+    esac \
+    && python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" \
+        "https://github.com/tailwindlabs/tailwindcss/releases/download/${TAILWIND_VERSION}/${asset}" \
+        /usr/local/bin/tailwindcss \
+    && echo "${sha}  /usr/local/bin/tailwindcss" | sha256sum -c - \
+    && chmod 755 /usr/local/bin/tailwindcss
 WORKDIR /src
 COPY app/web ./app/web
 RUN tailwindcss --input app/web/styles/input.css --output /out/app.css --minify

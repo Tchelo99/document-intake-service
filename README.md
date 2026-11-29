@@ -6,13 +6,15 @@ Takes a supplier invoice as plain text and returns its fields: supplier, invoice
 
 ## Run it
 
-Needs Docker with Compose, and a DeepSeek API key.
+Needs Docker with Compose (x64 or Apple Silicon). A DeepSeek API key is needed only for live LLM calls.
 
 ```bash
-cp .env.example .env     # fill in LLM_API_KEY, the three LLM_PRICE_* values and a Postgres password
-make up                  # api + db; UI and API on http://localhost:8090
+make up                  # creates .env from .env.example if missing, builds, starts api + db, waits until healthy
 make eval                # the 10 samples against the live LLM: accuracy per field, cost per document
+make eval-replay         # the same from recorded LLM answers: no API key, no cost
 ```
+
+`make up` is the one command. The first time it writes `.env`; put your key in `LLM_API_KEY` there (and change `POSTGRES_PASSWORD` if you like), then run `make up` again. Without `make`: `cp .env.example .env && docker compose -p document-intake up -d --build --wait`. The UI and API are on `http://localhost:8090`.
 
 | Command | What it does |
 |---|---|
