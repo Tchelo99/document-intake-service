@@ -244,3 +244,12 @@ The full sessions are in [`docs/transcripts/`](transcripts/): user prompts, the 
    - updates Bruno (collection-level bearer auth from the `apiToken` secret var, new `vm` environment on `http://157.173.113.252:8090`);
    - updates deployment rules, the PRD (new D-017), the README;
    - adds integration tests for 401 and 200 on the protected routes.
+
+## Session 7: Pre-submission review
+
+1. `read the doc that describes the test and its goal, and see if we are getting it right` — the agent checks the repo against the brief: the six task requirements are met; the gaps are in delivery (private repo, note longer than half a page, time spent not stated, a fresh-clone `make up` never run).
+
+2. `For the repo, i'll make it public later, just focus on the part of one command to start the service` — the agent reads the reviewer path (`make up` on a fresh clone) and fixes three blockers:
+   - `.env.example` ships the `deepseek-flash` peak prices (D-008) and an empty `LANGFUSE_HOST`, so settings load without edits;
+   - the Tailwind stage runs on the build platform and picks the x64 or arm64 binary by checksum, so the image builds on Apple Silicon;
+   - `make up` creates `.env` from `.env.example` when missing and waits until the services are healthy.
